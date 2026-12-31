@@ -34,6 +34,7 @@ import {
   Sparkles,
   UserPlus,
   Users,
+  Inbox,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,7 @@ import { formatDateTime, formatInr } from "@/lib/utils";
 
 type AdminSection =
   | "overview"
+  | "inquiries"
   | "tenants"
   | "verifications"
   | "domains"
@@ -78,6 +80,10 @@ type EditorTab = "template" | "branding" | "details" | "permissions";
 
 function StatusPill({ status }: { status: string }) {
   const styles: Record<string, string> = {
+    new: "bg-[#e0edff] text-[#1d4ed8]",
+    contacted: "bg-[#fef4cf] text-[#9b6a00]",
+    onboarded: "bg-[#dff7e7] text-[#176c3f]",
+    archived: "bg-slate-100 text-slate-600",
     active: "bg-[#dff7e7] text-[#176c3f]",
     verified: "bg-[#dff7e7] text-[#176c3f]",
     resolved: "bg-[#dff7e7] text-[#176c3f]",
@@ -106,6 +112,10 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
   overview: {
     title: "Overview",
     subtitle: "Let's check your pharmacy platform today",
+  },
+  inquiries: {
+    title: "Onboarding Inquiries",
+    subtitle: "Review incoming requests and onboard pharmacies personally",
   },
   tenants: {
     title: "Pharmacies",
@@ -174,6 +184,24 @@ export default function SuperAdminPage() {
   const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
   const [newOwner, setNewOwner] = useState({ name: "", email: "", password: "" });
 
+  // Inquiries & Super Admin Onboard Pharmacy state
+  const [inquiries, setInquiries] = useState<any[]>([]);
+  const [showCreateTenant, setShowCreateTenant] = useState(false);
+  const [newTenant, setNewTenant] = useState({
+    pharmacyType: "retail" as "retail" | "hospital",
+    pharmacyName: "",
+    slug: "",
+    ownerName: "",
+    ownerEmail: "",
+    ownerPassword: "",
+    phone: "",
+    whatsappNumber: "",
+    city: "Agra",
+    state: "Uttar Pradesh",
+    planKey: "basic" as "basic" | "standard" | "premium",
+    inquiryId: "",
+  });
+
   const notify = (type: "ok" | "err", msg: string) => {
     setToast({ type, msg });
     setTimeout(() => setToast(null), 4000);
@@ -194,13 +222,19 @@ export default function SuperAdminPage() {
     if (res.ok) setSuperAdmins((await res.json()).admins || []);
   }, []);
 
+  const loadInquiries = useCallback(async () => {
+    const res = await fetch("/api/admin/inquiries");
+    if (res.ok) setInquiries((await res.json()).inquiries || []);
+  }, []);
+
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
     if (section === "admins") loadSuperAdmins();
-  }, [section, loadSuperAdmins]);
+    if (section === "inquiries") loadInquiries();
+  }, [section, loadSuperAdmins, loadInquiries]);
 
   const openTenantEditor = useCallback(async (tenantId: string) => {
     setSection("tenants");
@@ -329,6 +363,7 @@ export default function SuperAdminPage() {
 
   const primaryNav: { key: AdminSection; label: string; icon: any; badge?: number }[] = [
     { key: "overview", label: "Overview", icon: LayoutDashboard },
+    { key: "inquiries", label: "Inquiries", icon: Inbox, badge: data.stats.newInquiries || undefined },
     { key: "tenants", label: "Pharmacies", icon: Building2, badge: data.stats.totalTenants },
     { key: "verifications", label: "Verifications", icon: ClipboardCheck, badge: data.stats.pendingVerifications || undefined },
     { key: "domains", label: "Domains", icon: Globe },
@@ -780,21 +815,268 @@ export default function SuperAdminPage() {
             </div>
           )}
 
+          {/* ================= INQUIRIES ================= */}
+          {section === "inquiries" && !selectedTenantId && (
+            <div className="space-y-4">
+              {inquiries.map((inq) => (
+                <div
+                  key={inq.id}
+                  className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[#073431]">
+                          {inq.pharmacyName}
+                        </span>
+                        <span className="rounded-full bg-[#eef7f5] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#073431]">
+                          {inq.pharmacyType}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-600">
+                        {inq.ownerName} • {inq.phone} • {inq.email}
+                      </div>
+                      <div className="mt-1 grid gap-x-6 gap-y-1 text-[11px] text-slate-600 sm:grid-cols-2">
+                        {inq.addressLine1 && <div><strong>Address:</strong> {inq.addressLine1}, {inq.city}, {inq.state} {inq.pinCode}</div>}
+                        {inq.operatingHoursSummary && <div><strong>Hours:</strong> {inq.operatingHoursSummary}</div>}
+                        {inq.preferredSubdomain && <div><strong>Subdomain:</strong> {inq.preferredSubdomain}</div>}
+                        {inq.preferredTemplateKey && <div><strong>Template:</strong> {inq.preferredTemplateKey}</div>}
+                        {inq.licenceNumber && <div><strong>Licence:</strong> {inq.licenceNumber} {inq.licenceHolderName ? `(${inq.licenceHolderName})` : ""}</div>}
+                        {inq.pharmacistName && <div><strong>Pharmacist:</strong> {inq.pharmacistName} {inq.pharmacistRegNumber ? `• ${inq.pharmacistRegNumber}` : ""} {inq.publicDisplayConsent ? "• Consent OK" : ""}</div>}
+                        {inq.hospitalName && <div><strong>Hospital:</strong> {inq.hospitalName} {inq.hospitalDepartment ? `(${inq.hospitalDepartment})` : ""}</div>}
+                      </div>
+                      <div className="mt-1 text-[11px] text-slate-400">
+                        Submitted {formatDateTime(inq.createdAt)}
+                      </div>
+                    </div>
+                    <StatusPill status={inq.status} />
+                  </div>
+                  {inq.message && (
+                    <p className="rounded-xl bg-[#f4fbf9] px-3.5 py-2.5 text-xs text-slate-700">
+                      {inq.message}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {inq.status !== "onboarded" && (
+                      <button
+                        onClick={() => {
+                          setNewTenant({
+                            pharmacyType: inq.pharmacyType,
+                            pharmacyName: inq.pharmacyName,
+                            slug: inq.preferredSubdomain || "",
+                            ownerName: inq.ownerName,
+                            ownerEmail: inq.email,
+                            ownerPassword: "",
+                            phone: inq.phone,
+                            whatsappNumber: inq.whatsappNumber || inq.phone,
+                            city: inq.city,
+                            state: inq.state,
+                            planKey: "basic",
+                            inquiryId: inq.id,
+                          });
+                          setShowCreateTenant(true);
+                          setSection("tenants");
+                        }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" /> Onboard Now
+                      </button>
+                    )}
+                    {inq.status === "new" && (
+                      <button
+                        onClick={async () => {
+                          await fetch("/api/admin/inquiries", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ inquiryId: inq.id, status: "contacted" }),
+                          });
+                          notify("ok", "Marked as contacted.");
+                          loadInquiries();
+                          load();
+                        }}
+                        className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Mark Contacted
+                      </button>
+                    )}
+                    {inq.status !== "archived" && inq.status !== "onboarded" && (
+                      <button
+                        onClick={async () => {
+                          await fetch("/api/admin/inquiries", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ inquiryId: inq.id, status: "archived" }),
+                          });
+                          notify("ok", "Inquiry archived.");
+                          loadInquiries();
+                          load();
+                        }}
+                        className="inline-flex h-8 items-center rounded-full px-3 text-xs text-slate-500 hover:bg-slate-100"
+                      >
+                        Archive
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {inquiries.length === 0 && (
+                <div className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500 shadow-xs">
+                  No onboarding inquiries yet. When a pharmacy clicks Get Started on your website, their request will appear here.
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ================= PHARMACIES TABLE ================= */}
           {section === "tenants" && !selectedTenantId && (
-            <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="relative w-full max-w-xs">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    value={tenantSearch}
-                    onChange={(e) => setTenantSearch(e.target.value)}
-                    placeholder="Search pharmacy..."
-                    className="h-10 w-full rounded-full border border-slate-200 bg-[#f8faf9] pl-10 pr-4 text-xs focus:border-[#0b2c2a] focus:outline-none"
-                  />
+            <div className="space-y-4">
+              {showCreateTenant && (
+                <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#073431]">
+                        Onboard New Pharmacy
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Creates the pharmacy website, owner account, subdomain (auto-attached to Vercel), and active plan.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setShowCreateTenant(false)}
+                      className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const res = await fetch("/api/admin/tenants", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(newTenant),
+                      });
+                      const d = await res.json();
+                      if (!res.ok) {
+                        return notify("err", d.error || "Could not onboard pharmacy.");
+                      }
+                      notify("ok", `Onboarded ${d.tenant.name}! Live at ${d.tenant.hostname}`);
+                      setShowCreateTenant(false);
+                      setNewTenant({
+                        pharmacyType: "retail",
+                        pharmacyName: "",
+                        slug: "",
+                        ownerName: "",
+                        ownerEmail: "",
+                        ownerPassword: "",
+                        phone: "",
+                        whatsappNumber: "",
+                        city: "Agra",
+                        state: "Uttar Pradesh",
+                        planKey: "basic",
+                        inquiryId: "",
+                      });
+                      load();
+                    }}
+                    className="grid gap-3 sm:grid-cols-3"
+                  >
+                    <select
+                      value={newTenant.pharmacyType}
+                      onChange={(e) =>
+                        setNewTenant({ ...newTenant, pharmacyType: e.target.value as "retail" | "hospital" })
+                      }
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      <option value="retail">Retail Medical Shop</option>
+                      <option value="hospital">Hospital Pharmacy</option>
+                    </select>
+                    <Input
+                      required
+                      placeholder="Pharmacy Name *"
+                      value={newTenant.pharmacyName}
+                      onChange={(e) => setNewTenant({ ...newTenant, pharmacyName: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Subdomain slug (optional)"
+                      value={newTenant.slug}
+                      onChange={(e) => setNewTenant({ ...newTenant, slug: e.target.value })}
+                    />
+                    <Input
+                      required
+                      placeholder="Owner Name *"
+                      value={newTenant.ownerName}
+                      onChange={(e) => setNewTenant({ ...newTenant, ownerName: e.target.value })}
+                    />
+                    <Input
+                      required
+                      type="email"
+                      placeholder="Owner Email *"
+                      value={newTenant.ownerEmail}
+                      onChange={(e) => setNewTenant({ ...newTenant, ownerEmail: e.target.value })}
+                    />
+                    <Input
+                      required
+                      type="password"
+                      minLength={10}
+                      placeholder="Owner Password (10+) *"
+                      value={newTenant.ownerPassword}
+                      onChange={(e) => setNewTenant({ ...newTenant, ownerPassword: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Phone"
+                      value={newTenant.phone}
+                      onChange={(e) => setNewTenant({ ...newTenant, phone: e.target.value })}
+                    />
+                    <Input
+                      placeholder="City"
+                      value={newTenant.city}
+                      onChange={(e) => setNewTenant({ ...newTenant, city: e.target.value })}
+                    />
+                    <select
+                      value={newTenant.planKey}
+                      onChange={(e) =>
+                        setNewTenant({ ...newTenant, planKey: e.target.value as "basic" | "standard" | "premium" })
+                      }
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      <option value="basic">Basic Plan (₹299/mo)</option>
+                      <option value="standard">Standard Plan (₹499/mo)</option>
+                      <option value="premium">Premium Plan (₹799/mo)</option>
+                    </select>
+                    <div className="sm:col-span-3 flex justify-end gap-2">
+                      <Button type="button" variant="outline" className="rounded-full" onClick={() => setShowCreateTenant(false)}>
+                        Cancel
+                      </Button>
+                      <button
+                        type="submit"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#073431] px-6 text-xs font-semibold text-white hover:opacity-90"
+                      >
+                        <Plus className="h-4 w-4" /> Create &amp; Onboard Pharmacy
+                      </button>
+                    </div>
+                  </form>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {(["all", "retail", "hospital"] as const).map((f) => (
+              )}
+
+              <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="relative w-full max-w-xs">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={tenantSearch}
+                      onChange={(e) => setTenantSearch(e.target.value)}
+                      placeholder="Search pharmacy..."
+                      className="h-10 w-full rounded-full border border-slate-200 bg-[#f8faf9] pl-10 pr-4 text-xs focus:border-[#0b2c2a] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setShowCreateTenant((v) => !v)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Onboard Pharmacy
+                    </button>
+                    {(["all", "retail", "hospital"] as const).map((f) => (
                     <button
                       key={f}
                       onClick={() => setTenantTypeFilter(f)}
@@ -883,6 +1165,7 @@ export default function SuperAdminPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
               </div>
             </div>
           )}

@@ -334,6 +334,94 @@ export const Notification: Model<INotification> =
 export const AuditLog: Model<IAuditLog> =
   mongoose.models.AuditLog || mongoose.model<IAuditLog>("AuditLog", AuditLogSchema);
 
+export interface IOnboardingInquiry {
+  _id: Types.ObjectId;
+  pharmacyType: PharmacyType;
+  pharmacyName: string;
+  legalBusinessName?: string;
+  ownerName: string;
+  email: string;
+  phone: string;
+  whatsappNumber?: string;
+  addressLine1?: string;
+  city: string;
+  district?: string;
+  state: string;
+  pinCode?: string;
+  googleMapsUrl?: string;
+  operatingHoursSummary?: string;
+  description?: string;
+  preferredSubdomain?: string;
+  preferredTemplateKey?: string;
+  // Compliance & registration
+  licenceNumber?: string;
+  licenceType?: string;
+  licenceHolderName?: string;
+  issuingAuthority?: string;
+  pharmacistName?: string;
+  pharmacistRegNumber?: string;
+  pharmacistCouncil?: string;
+  publicDisplayConsent?: boolean;
+  // Hospital extra fields
+  hospitalName?: string;
+  hospitalDepartment?: string;
+  hospitalRegistrationDetails?: string;
+  message?: string;
+  status: "new" | "contacted" | "onboarded" | "archived";
+  adminNotes?: string;
+  tenantId?: Types.ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OnboardingInquirySchema = new Schema<IOnboardingInquiry>(
+  {
+    pharmacyType: { type: String, enum: PHARMACY_TYPES, required: true, default: "retail" },
+    pharmacyName: { type: String, required: true, trim: true, maxlength: 160 },
+    legalBusinessName: { type: String, default: "", trim: true, maxlength: 160 },
+    ownerName: { type: String, required: true, trim: true, maxlength: 120 },
+    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 160 },
+    phone: { type: String, required: true, trim: true, maxlength: 30 },
+    whatsappNumber: { type: String, default: "", trim: true, maxlength: 30 },
+    addressLine1: { type: String, default: "", trim: true, maxlength: 240 },
+    city: { type: String, default: "", trim: true, maxlength: 100 },
+    district: { type: String, default: "", trim: true, maxlength: 100 },
+    state: { type: String, default: "Uttar Pradesh", trim: true, maxlength: 100 },
+    pinCode: { type: String, default: "", trim: true, maxlength: 20 },
+    googleMapsUrl: { type: String, default: "", trim: true, maxlength: 500 },
+    operatingHoursSummary: { type: String, default: "", trim: true, maxlength: 240 },
+    description: { type: String, default: "", trim: true, maxlength: 1500 },
+    preferredSubdomain: { type: String, default: "", trim: true, lowercase: true, maxlength: 60 },
+    preferredTemplateKey: { type: String, default: "", trim: true, maxlength: 80 },
+    licenceNumber: { type: String, default: "", trim: true, maxlength: 100 },
+    licenceType: { type: String, default: "", trim: true, maxlength: 100 },
+    licenceHolderName: { type: String, default: "", trim: true, maxlength: 160 },
+    issuingAuthority: { type: String, default: "", trim: true, maxlength: 200 },
+    pharmacistName: { type: String, default: "", trim: true, maxlength: 160 },
+    pharmacistRegNumber: { type: String, default: "", trim: true, maxlength: 100 },
+    pharmacistCouncil: { type: String, default: "", trim: true, maxlength: 160 },
+    publicDisplayConsent: { type: Boolean, default: false },
+    hospitalName: { type: String, default: "", trim: true, maxlength: 200 },
+    hospitalDepartment: { type: String, default: "", trim: true, maxlength: 160 },
+    hospitalRegistrationDetails: { type: String, default: "", trim: true, maxlength: 160 },
+    message: { type: String, default: "", maxlength: 1500 },
+    status: {
+      type: String,
+      enum: ["new", "contacted", "onboarded", "archived"],
+      default: "new",
+    },
+    adminNotes: { type: String, default: "", maxlength: 1000 },
+    tenantId: { type: Schema.Types.ObjectId, ref: "Tenant", default: null },
+  },
+  { timestamps: true }
+);
+
+OnboardingInquirySchema.index({ status: 1, createdAt: -1 });
+
 export const SupportTicket: Model<ISupportTicket> =
   mongoose.models.SupportTicket ||
   mongoose.model<ISupportTicket>("SupportTicket", SupportTicketSchema);
+
+export const OnboardingInquiry: Model<IOnboardingInquiry> =
+  mongoose.models.OnboardingInquiry ||
+  mongoose.model<IOnboardingInquiry>("OnboardingInquiry", OnboardingInquirySchema);
