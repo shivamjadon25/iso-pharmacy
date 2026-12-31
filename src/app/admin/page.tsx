@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleCard } from "@/components/ui/toggle-card";
+import { OperatingHoursPicker } from "@/components/ui/operating-hours-picker";
 import {
   IsomorphicEyesLoader,
   IsomorphicEyesOverlay,
@@ -1136,7 +1137,13 @@ export default function SuperAdminPage() {
                       <Input placeholder="PIN Code" value={editingInquiry.pinCode || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pinCode: e.target.value })} />
                       <Input placeholder="City" value={editingInquiry.city || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, city: e.target.value })} />
                       <Input placeholder="State" value={editingInquiry.state || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, state: e.target.value })} />
-                      <Input placeholder="Hours" value={editingInquiry.operatingHoursSummary || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, operatingHoursSummary: e.target.value })} />
+                      <div className="sm:col-span-3">
+                        <Label className="mb-1.5 block text-xs">Operating Hours</Label>
+                        <OperatingHoursPicker
+                          value={editingInquiry.operatingHoursSummary || ""}
+                          onChange={(val) => setEditingInquiry({ ...editingInquiry, operatingHoursSummary: val })}
+                        />
+                      </div>
                       <Input placeholder="Licence Number" value={editingInquiry.licenceNumber || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, licenceNumber: e.target.value })} />
                       <Input placeholder="Pharmacist Name" value={editingInquiry.pharmacistName || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pharmacistName: e.target.value })} />
                       <Input placeholder="Pharmacist Reg. No." value={editingInquiry.pharmacistRegNumber || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pharmacistRegNumber: e.target.value })} />

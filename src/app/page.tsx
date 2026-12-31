@@ -9,16 +9,73 @@ import {
   Globe,
   SlidersHorizontal,
 } from "lucide-react";
-import { DEFAULT_PLAN_DEFINITIONS } from "@/lib/constants";
 import { formatInr } from "@/lib/utils";
 import {
   DashboardShowcase,
   TemplateGallerySection,
 } from "@/components/landing/LandingShowcase";
+import { MandateTicker } from "@/components/landing/MandateTicker";
+
+const PUBLIC_PRICING_PLANS = [
+  {
+    key: "basic",
+    name: "Basic",
+    badge: null as string | null,
+    price: 1499,
+    gstNote: "+ 18% GST",
+    description: "Essential UPFSDA-ready website for standalone retail medical shops.",
+    featured: false,
+    features: [
+      "Branded public pharmacy website",
+      "Licence & pharmacist details display",
+      "Separate internal & weekly published stock",
+      "Counter QR code (PNG, SVG & printable A4 PDF)",
+      "Mobile-first responsive design",
+      "Direct WhatsApp & call buttons",
+    ],
+  },
+  {
+    key: "standard",
+    name: "Standard",
+    badge: "Most Picked",
+    price: 2499,
+    gstNote: "+ 18% GST",
+    description: "Complete solution for growing retail pharmacies with custom domain & Excel tools.",
+    featured: true,
+    features: [
+      "Everything in Basic plan",
+      "Choice of all modern website templates",
+      "Custom domain mapping & SSL setup",
+      "Excel bulk import & export",
+      "Publication history & snapshot rollback",
+      "Priority WhatsApp & setup support",
+    ],
+  },
+  {
+    key: "hospital",
+    name: "Hospital Pharmacy",
+    badge: "Hospital Premise",
+    price: 4999,
+    gstNote: "+ 18% GST",
+    description: "Purpose-built for hospital premise & in-patient pharmacies with PTR/PTC disclosures.",
+    featured: false,
+    features: [
+      "Everything in Standard plan",
+      "Hospital-grade institutional templates",
+      "Manufacturer, Brand & Generic disclosures",
+      "Configurable PTR (Hospital) & PTC (Patient) table",
+      "Hospital registration & department info",
+      "Dedicated onboarding & staff access controls",
+    ],
+  },
+];
 
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      {/* Scrolling UPFSDA Mandate Banner */}
+      <MandateTicker />
+
       {/* Minimal Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -56,7 +113,7 @@ export default function HomePage() {
               href="/register"
               className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-[#073431] px-4 sm:px-5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
             >
-              Get Started <ArrowRight className="h-3.5 w-3.5" />
+              Contact Us <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -97,7 +154,7 @@ export default function HomePage() {
                 href="/register"
                 className="inline-flex h-12 items-center gap-2 rounded-full bg-[#073431] px-7 text-sm font-semibold text-white shadow-lg shadow-emerald-950/15 hover:opacity-90 transition-opacity"
               >
-                Register Your Pharmacy <ArrowRight className="h-4 w-4" />
+                UPFSDA Mandate Setup · Contact Us <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/sites/sharma-medical-agra"
@@ -271,23 +328,28 @@ export default function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {DEFAULT_PLAN_DEFINITIONS.map((plan) => {
-              const featured = plan.key === "standard";
+            {PUBLIC_PRICING_PLANS.map((plan) => {
+              const featured = plan.featured;
               return (
                 <div
                   key={plan.key}
-                  className={`flex flex-col justify-between rounded-3xl p-7 ${
+                  className={`relative flex flex-col justify-between rounded-3xl p-7 ${
                     featured
-                      ? "bg-[#073431] text-white shadow-xl shadow-emerald-950/20"
+                      ? "bg-[#073431] text-white shadow-xl shadow-emerald-950/20 ring-2 ring-amber-400"
                       : "border border-slate-200 bg-white text-slate-900 shadow-xs"
                   }`}
                 >
+                  {featured && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#073431] shadow-sm whitespace-nowrap">
+                      Most Picked
+                    </div>
+                  )}
                   <div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="text-lg font-bold">{plan.name}</h3>
-                      {featured && (
-                        <span className="rounded-full bg-[#dcf5b0] px-3 py-0.5 text-[10px] font-bold text-[#073431]">
-                          Recommended
+                      {plan.badge && !featured && (
+                        <span className="rounded-full bg-blue-50 px-3 py-0.5 text-[10px] font-bold text-blue-800 border border-blue-200">
+                          {plan.badge}
                         </span>
                       )}
                     </div>
@@ -298,16 +360,16 @@ export default function HomePage() {
                     >
                       {plan.description}
                     </p>
-                    <div className="mt-5">
+                    <div className="mt-5 flex items-baseline gap-2 flex-wrap">
                       <span className="text-4xl font-bold tracking-tight">
-                        {formatInr(plan.monthlyPriceInr)}
+                        {formatInr(plan.price)}
                       </span>
                       <span
-                        className={`text-sm ${
-                          featured ? "text-emerald-100/70" : "text-slate-500"
+                        className={`text-xs font-semibold ${
+                          featured ? "text-amber-300" : "text-slate-500"
                         }`}
                       >
-                        /month
+                        {plan.gstNote}
                       </span>
                     </div>
 
@@ -337,7 +399,7 @@ export default function HomePage() {
                         : "bg-[#073431] text-white hover:opacity-90"
                     }`}
                   >
-                    Start with {plan.name}
+                    Contact Us for {plan.name}
                   </Link>
                 </div>
               );
@@ -362,7 +424,7 @@ export default function HomePage() {
               href="/register"
               className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-[#dcf5b0] px-7 text-sm font-bold text-[#073431] hover:brightness-95"
             >
-              Get Started Now <ArrowRight className="h-4 w-4" />
+              Contact Us Now <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -399,8 +461,11 @@ export default function HomePage() {
               <Link href="/login" className="hover:text-[#073431]">
                 Sign In
               </Link>
+              <Link href="/mandate" className="hover:text-[#073431]">
+                UPFSDA Order
+              </Link>
               <Link href="/register" className="hover:text-[#073431]">
-                Register Pharmacy
+                Contact Us
               </Link>
               <a href="#templates" className="hover:text-[#073431]">
                 Templates

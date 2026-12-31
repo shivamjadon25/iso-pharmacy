@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MandateTicker } from "@/components/landing/MandateTicker";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -56,8 +57,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
+    <div className="flex min-h-screen flex-col bg-slate-50">
+      <MandateTicker />
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md">
         <Link
           href="/"
           className="mb-6 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900"
@@ -149,6 +152,7 @@ export default function LoginPage() {
             />
           </a>
         </p>
+        </div>
       </div>
     </div>
   );

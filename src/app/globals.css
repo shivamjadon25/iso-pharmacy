@@ -97,3 +97,22 @@ body {
 .iso-toast-in {
   animation: isoToastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes isoMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.iso-marquee {
+  display: flex;
+  width: max-content;
+  animation: isoMarquee 36s linear infinite;
+}
+
+.iso-marquee:hover {
+  animation-play-state: paused;
+}

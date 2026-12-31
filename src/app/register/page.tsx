@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { OperatingHoursPicker } from "@/components/ui/operating-hours-picker";
+import { MandateTicker } from "@/components/landing/MandateTicker";
 import { TemplateThumbnail } from "@/components/templates/TemplateThumbnail";
 import { BUILT_IN_TEMPLATES } from "@/lib/constants";
 
@@ -84,8 +86,10 @@ export default function RegisterInquiryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4fbf9] px-4 py-10 sm:py-12">
-      <div className="mx-auto w-full max-w-3xl">
+    <div className="min-h-screen bg-[#f4fbf9]">
+      <MandateTicker />
+      <div className="px-4 py-10 sm:py-12">
+        <div className="mx-auto w-full max-w-3xl">
         <Link
           href="/"
           className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-[#073431]"
@@ -271,7 +275,10 @@ export default function RegisterInquiryPage() {
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label>Operating Hours</Label>
-                        <Input value={form.operatingHoursSummary} onChange={(e) => set("operatingHoursSummary", e.target.value)} />
+                        <OperatingHoursPicker
+                          value={form.operatingHoursSummary}
+                          onChange={(val) => set("operatingHoursSummary", val)}
+                        />
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label>Google Maps Link (Optional)</Label>
@@ -377,6 +384,7 @@ export default function RegisterInquiryPage() {
             <img src="/brand/isomorphic-logo.png" alt="isomorphic.in" className="h-4 w-auto object-contain" />
           </a>
         </p>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>isomorphic.in — Business Card (3.5 × 2 in)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0d1218;
+      --body: #3e4752;
+      --muted: #6e7782;
+      --gold: #eab308;
+      --gold-foil: #f5b700;
+      --gold-soft: #d99b00;
+      --wa: #16a34a;
+      --wa-bright: #4ade80;
+      --line: #e7e9ee;
+      --ivory: #f7f4ee;
+      --ivory-line: #e0dbd0;
+      --card-w: 3.5in;
+      --card-h: 2in;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+      background: #e3e6ea;
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 44px 20px 68px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      max-width: 720px;
+      background: #fff;
+      border: 1px solid #d6dbe1;
+      border-radius: 12px;
+      padding: 12px 18px;
+      box-shadow: 0 6px 22px rgba(13, 18, 24, 0.05);
+    }
+
+    .toolbar-info h1 { font-size: 13.5px; font-weight: 700; }
+    .toolbar-info p { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+
+    .btn-print {
+      background: var(--ink);
+      color: #fff;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+    .btn-print:hover { opacity: 0.88; }
+
+    .sheet {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 36px;
+    }
+
+    .side-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      align-items: center;
+    }
+
+    .side-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: #646e78;
+    }
+
+    /* Bespoke luxury split card with hairline brushed-gold seam */
+    .card {
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: 9px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 2px 1.14in;
+      border: 0.5pt solid rgba(13, 18, 24, 0.08);
+      box-shadow:
+        0 30px 64px rgba(13, 18, 24, 0.2),
+        0 6px 16px rgba(13, 18, 24, 0.07);
+      background: #ffffff;
+    }
+
+    .card.back {
+      background: var(--ivory);
+      border-color: rgba(120, 100, 60, 0.14);
+      font-family: "Noto Sans Devanagari", "Inter", sans-serif;
+    }
+
+    /* Hairline brushed-gold foil vertical seam */
+    .foil-seam {
+      background: linear-gradient(180deg, #a87400 0%, #f7d04e 32%, #e09f00 68%, #936400 100%);
+    }
+
+    /* LEFT: Smooth matte cardstock */
+    .left {
+      padding: 0.175in 0.19in 0.16in 0.22in;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      background: linear-gradient(160deg, #ffffff 0%, #f9fafb 100%);
+    }
+
+    .card.back .left {
+      background: linear-gradient(160deg, #fbf9f4 0%, #f2ede3 100%);
+    }
+
+    /* Clean minimal logo row */
+    .top-row {
+      display: flex;
+      align-items: center;
+      padding-bottom: 6.5px;
+      border-bottom: 0.5pt solid var(--line);
+    }
+    .card.back .top-row { border-bottom-color: var(--ivory-line); }
+
+    .logo {
+      height: 13.5px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    /* Center statement */
+    .main-block {
+      margin: 4px 0 3px;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.035em;
+      color: var(--ink);
+    }
+    .card.back .title {
+      font-size: 14.5px;
+      line-height: 1.26;
+      letter-spacing: 0;
+      font-weight: 800;
+    }
+    .title .dot { color: var(--gold-foil); }
+
+    .feature-list {
+      margin-top: 7px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3.5px;
+    }
+
+    .feat {
+      display: inline-flex;
+      align-items: center;
+      font-size: 6.1px;
+      font-weight: 600;
+      color: #343d48;
+      background: #f3f4f6;
+      border: 0.5pt solid #e5e7eb;
+      border-radius: 3.5px;
+      padding: 2.2px 5.5px;
+      letter-spacing: 0.01em;
+      line-height: 1.15;
+    }
+    .card.back .feat {
+      background: rgba(255, 255, 255, 0.85);
+      border-color: #e2dcd0;
+      font-size: 6.3px;
+    }
+
+    .feat-diamond { display: none; }
+
+    /* Clean borderless WhatsApp block */
+    .contact {
+      padding-top: 7px;
+      border-top: 0.5pt solid var(--line);
+    }
+    .card.back .contact { border-top-color: var(--ivory-line); }
+
+    .wa-label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 5.7px;
+      font-weight: 700;
+      color: var(--wa);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .card.back .wa-label {
+      text-transform: none;
+      letter-spacing: 0.01em;
+      font-size: 6.4px;
+    }
+
+    .wa-dot {
+      width: 4.5px;
+      height: 4.5px;
+      border-radius: 999px;
+      background: var(--wa);
+      box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.14);
+    }
+
+    .phone {
+      font-size: 13.4px;
+      font-weight: 800;
+      letter-spacing: 0.025em;
+      color: var(--ink);
+      line-height: 1.15;
+      margin-top: 1.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* RIGHT: Soft-touch Obsidian Velvet QR Panel */
+    .right {
+      background: radial-gradient(circle at 28% 15%, #1c2430 0%, #0d1218 68%, #080b0f 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0.15in 0.11in;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Single delicate gold arc */
+    .ring-1 {
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      width: 118px;
+      height: 118px;
+      right: -50px;
+      bottom: -50px;
+      border: 0.5pt solid rgba(245, 198, 56, 0.16);
+    }
+    .ring-2 { display: none; }
+
+    .qr-kicker {
+      font-size: 5.3px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--wa-bright);
+      text-align: center;
+      z-index: 1;
+    }
+    .card.back .qr-kicker {
+      text-transform: none;
+      letter-spacing: 0.04em;
+      font-size: 6.1px;
+    }
+
+    .qr-frame {
+      width: 64px;
+      height: 64px;
+      background: #fff;
+      border-radius: 7px;
+      padding: 4.5px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    .qr-frame svg { width: 100%; height: 100%; display: block; }
+
+    .right-sub {
+      font-size: 5.6px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.58);
+      text-align: center;
+      z-index: 1;
+    }
+
+    .right-url {
+      font-size: 7.4px;
+      font-weight: 700;
+      color: #f7cf4d;
+      letter-spacing: 0.035em;
+      padding-top: 4px;
+      border-top: 0.5pt solid rgba(247, 207, 77, 0.28);
+      z-index: 1;
+    }
+
+    @media print {
+      @page {
+        size: 3.5in 2in;
+        margin: 0;
+      }
+      html, body {
+        background: #fff;
+        padding: 0;
+        gap: 0;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .toolbar, .side-label { display: none !important; }
+      .sheet { gap: 0; }
+      .side-wrap { page-break-after: always; }
+      .side-wrap:last-child { page-break-after: auto; }
+      .card {
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+        margin: 0;
+      }
+      .card, .card *, .foil-seam, .right, .left {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-info">
+      <h1>isomorphic.in — Business Card (English + Hindi)</h1>
+      <p>Exact 3.5 × 2 in (89 × 51 mm) • Double-sided • In PDF dialog, keep <strong>Background graphics ON</strong></p>
+    </div>
+    <button class="btn-print" onclick="window.print()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print / Save PDF
+    </button>
+  </div>
+
+  <div class="sheet">
+    <!-- FRONT: ENGLISH -->
+    <div class="side-wrap">
+      <div class="side-label">Front — English (3.5 × 2 in)</div>
+      <div class="card front">
+        <div class="left">
+          <div class="top-row">
+            <img src="./isomorphic-logo.png" alt="isomorphic" class="logo" />
+          </div>
+
+          <div class="main-block">
+            <div class="title">Build Your<br />Website &amp; App<span class="dot">.</span></div>
+            <div class="feature-list">
+              <div class="feat"><span class="feat-diamond"></span>Business Websites</div>
+              <div class="feat"><span class="feat-diamond"></span>Mobile Apps</div>
+              <div class="feat"><span class="feat-diamond"></span>Online Catalogues</div>
+              <div class="feat"><span class="feat-diamond"></span>Custom Software</div>
+            </div>
+          </div>
+
+          <div class="contact">
+            <div class="wa-label"><span class="wa-dot"></span>Message on WhatsApp</div>
+            <div class="phone">+91 97200 20440</div>
+          </div>
+        </div>
+
+        <div class="foil-seam"></div>
+
+        <div class="right">
+          <div class="ring-1"></div>
+          <div class="ring-2"></div>
+          <div class="qr-kicker">Scan WhatsApp</div>
+          <div class="qr-frame">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges"><path stroke="#0d1218" d="M0 0.5h7m1 0h1m3 0h2m1 0h1m2 0h7M0 1.5h1m5 0h1m2 0h2m1 0h2m1 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m5 0h1m5 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m4 0h1m2 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h2m1 0h6m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m2 0h1m1 0h1m1 0h1M0 8.5h1m3 0h1m1 0h3m1 0h1m1 0h2m2 0h6m2 0h1M1 9.5h3m1 0h1m1 0h1m2 0h6m4 0h2m1 0h1M3 10.5h1m2 0h2m1 0h1m3 0h5m1 0h4M1 11.5h2m1 0h2m2 0h1m3 0h2m1 0h2m2 0h1m2 0h2M4 12.5h3m3 0h3m3 0h1m1 0h1m2 0h4M0 13.5h4m9 0h2m5 0h1m2 0h1M3 14.5h1m1 0h4m1 0h1m4 0h1m2 0h5M2 15.5h4m2 0h1m3 0h1m4 0h4m1 0h2M0 16.5h3m3 0h2m1 0h1m1 0h1m1 0h10M8 17.5h3m1 0h1m1 0h1m1 0h1m3 0h1M0 18.5h7m1 0h2m1 0h4m1 0h1m1 0h1m1 0h1M0 19.5h1m5 0h1m2 0h3m1 0h1m1 0h2m3 0h5M0 20.5h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h8M0 21.5h1m1 0h3m1 0h1m2 0h1m3 0h3m1 0h3m2 0h1m1 0h1M0 22.5h1m1 0h3m1 0h1m2 0h1m6 0h3m2 0h1m1 0h1M0 23.5h1m5 0h1m5 0h1m1 0h2m2 0h6M0 24.5h7m1 0h1m2 0h1m1 0h3m1 0h2m3 0h3"/></svg>
+          </div>
+          <div class="right-sub">Fair Pricing · Free Consult</div>
+          <div class="right-url">isomorphic.in</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BACK: HINDI -->
+    <div class="side-wrap">
+      <div class="side-label">Back — हिंदी (3.5 × 2 in)</div>
+      <div class="card back">
+        <div class="left">
+          <div class="top-row">
+            <img src="./isomorphic-logo.png" alt="isomorphic" class="logo" />
+          </div>
+
+          <div class="main-block">
+            <div class="title">अपनी वेबसाइट या<br />मोबाइल ऐप बनवाएँ<span class="dot">।</span></div>
+            <div class="feature-list">
+              <div class="feat"><span class="feat-diamond"></span>बिज़नेस वेबसाइट</div>
+              <div class="feat"><span class="feat-diamond"></span>मोबाइल ऐप</div>
+              <div class="feat"><span class="feat-diamond"></span>ऑनलाइन कैटलॉग</div>
+              <div class="feat"><span class="feat-diamond"></span>कस्टम सॉफ्टवेयर</div>
+            </div>
+          </div>
+
+          <div class="contact">
+            <div class="wa-label"><span class="wa-dot"></span>WhatsApp पर संदेश भेजें</div>
+            <div class="phone">+91 97200 20440</div>
+          </div>
+        </div>
+
+        <div class="foil-seam"></div>
+
+        <div class="right">
+          <div class="ring-1"></div>
+          <div class="ring-2"></div>
+          <div class="qr-kicker">स्कैन करें</div>
+          <div class="qr-frame">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges"><path stroke="#0d1218" d="M0 0.5h7m1 0h1m3 0h2m1 0h1m2 0h7M0 1.5h1m5 0h1m2 0h2m1 0h2m1 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m5 0h1m5 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m4 0h1m2 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h2m1 0h6m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m2 0h1m1 0h1m1 0h1M0 8.5h1m3 0h1m1 0h3m1 0h1m1 0h2m2 0h6m2 0h1M1 9.5h3m1 0h1m1 0h1m2 0h6m4 0h2m1 0h1M3 10.5h1m2 0h2m1 0h1m3 0h5m1 0h4M1 11.5h2m1 0h2m2 0h1m3 0h2m1 0h2m2 0h1m2 0h2M4 12.5h3m3 0h3m3 0h1m1 0h1m2 0h4M0 13.5h4m9 0h2m5 0h1m2 0h1M3 14.5h1m1 0h4m1 0h1m4 0h1m2 0h5M2 15.5h4m2 0h1m3 0h1m4 0h4m1 0h2M0 16.5h3m3 0h2m1 0h1m1 0h1m1 0h10M8 17.5h3m1 0h1m1 0h1m1 0h1m3 0h1M0 18.5h7m1 0h2m1 0h4m1 0h1m1 0h1m1 0h1M0 19.5h1m5 0h1m2 0h3m1 0h1m1 0h2m3 0h5M0 20.5h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h8M0 21.5h1m1 0h3m1 0h1m2 0h1m3 0h3m1 0h3m2 0h1m1 0h1M0 22.5h1m1 0h3m1 0h1m2 0h1m6 0h3m2 0h1m1 0h1M0 23.5h1m5 0h1m5 0h1m1 0h2m2 0h6M0 24.5h7m1 0h1m2 0h1m1 0h3m1 0h2m3 0h3"/></svg>
+          </div>
+          <div class="right-sub">उचित मूल्य · मुफ़्त परामर्श</div>
+          <div class="right-url">isomorphic.in</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

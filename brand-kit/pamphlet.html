@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>isomorphic.in — A5 Flyer / Pamphlet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0d1218;
+      --body: #3e4752;
+      --muted: #6e7782;
+      --gold: #eab308;
+      --gold-foil: #f5b700;
+      --amber-soft: #faf5e8;
+      --wa: #4ade80;
+      --line: #e7e9ee;
+      --ivory: #f7f4ee;
+      --ivory-line: #e0dbd0;
+      --surface: #f8f9fb;
+      --page-w: 148mm;
+      --page-h: 210mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+      background: #e5e7eb;
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 36px 16px 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      max-width: 148mm;
+      background: #fff;
+      border: 1px solid #d9dde2;
+      border-radius: 12px;
+      padding: 12px 18px;
+      box-shadow: 0 4px 18px rgba(15, 20, 26, 0.05);
+    }
+
+    .toolbar-info h1 { font-size: 13.5px; font-weight: 700; }
+    .toolbar-info p { font-size: 11.5px; color: var(--body); margin-top: 1px; }
+
+    .btn-print {
+      background: var(--ink);
+      color: #fff;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+    .btn-print:hover { opacity: 0.88; }
+
+    .pages {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .page-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #6b7280;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    /* Exact A5: balanced vertical distribution — zero gap above CTA */
+    .flyer {
+      width: var(--page-w);
+      height: var(--page-h);
+      background: linear-gradient(160deg, #ffffff 0%, #f9fafb 100%);
+      border-radius: 9px;
+      border: 0.5pt solid rgba(13, 18, 24, 0.08);
+      box-shadow: 0 30px 64px rgba(13, 18, 24, 0.2), 0 6px 16px rgba(13, 18, 24, 0.07);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 8mm 9.5mm 7.5mm;
+    }
+
+    .flyer > div:first-child {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .flyer.hi {
+      font-family: "Noto Sans Devanagari", "Inter", sans-serif;
+      background: linear-gradient(160deg, #fbf9f4 0%, #f2ede3 100%);
+      border-color: rgba(120, 100, 60, 0.14);
+    }
+
+    .flyer::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #a87400 0%, #f7d04e 32%, #e09f00 68%, #936400 100%);
+    }
+
+    /* Clean minimal header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      padding-bottom: 2.8mm;
+      border-bottom: 0.5pt solid var(--line);
+    }
+    .flyer.hi .top-bar { border-bottom-color: var(--ivory-line); }
+
+    .logo {
+      height: 14px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .top-badge { display: none; }
+
+    /* Hero Band */
+    .hero {
+      padding: 3.5mm 0 3mm;
+      position: relative;
+    }
+
+    .hero-glow {
+      position: absolute;
+      right: -12mm;
+      top: -6mm;
+      width: 48mm;
+      height: 48mm;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(245, 168, 0, 0.13) 0%, rgba(245, 168, 0, 0) 70%);
+      pointer-events: none;
+    }
+
+    .hero h2 {
+      font-size: 27.5px;
+      font-weight: 900;
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+      position: relative;
+      z-index: 1;
+    }
+
+    .flyer.hi .hero h2 {
+      font-size: 22px;
+      line-height: 1.24;
+      letter-spacing: 0;
+      font-weight: 800;
+    }
+
+    .hero h2 .dot { color: var(--gold-foil); }
+
+    .hero p {
+      margin-top: 2mm;
+      font-size: 8.8px;
+      line-height: 1.44;
+      color: var(--body);
+      max-width: 96%;
+      position: relative;
+      z-index: 1;
+    }
+    .flyer.hi .hero p { font-size: 8.9px; line-height: 1.46; }
+
+    /* Highlighted Proof Bar */
+    .proof-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2.2mm;
+      margin-bottom: 3.2mm;
+    }
+
+    .proof-item {
+      background: #0d1218;
+      color: #fff;
+      border-radius: 6px;
+      padding: 2mm 2.5mm;
+      text-align: center;
+    }
+
+    .proof-item strong {
+      display: block;
+      font-size: 8.2px;
+      font-weight: 800;
+      color: #f7cf4d;
+      letter-spacing: 0.02em;
+    }
+    .proof-item span {
+      display: block;
+      font-size: 6.5px;
+      color: rgba(255, 255, 255, 0.78);
+      margin-top: 0.4mm;
+    }
+
+    /* Section Label */
+    .sec-label {
+      font-size: 7px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 1.8mm;
+    }
+    .flyer.hi .sec-label {
+      text-transform: none;
+      letter-spacing: 0.02em;
+      font-size: 8px;
+    }
+
+    /* 2x2 Services Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.4mm;
+    }
+
+    .card-svc {
+      background: var(--surface);
+      border: 0.6pt solid var(--line);
+      border-radius: 7px;
+      padding: 2.6mm 3mm;
+    }
+    .flyer.hi .card-svc {
+      background: #fff;
+      border-color: var(--ivory-line);
+    }
+
+    .svc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1mm;
+    }
+
+    .svc-num {
+      font-size: 7.4px;
+      font-weight: 800;
+      color: #c98500;
+    }
+
+    .svc-icon {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      background: #fff;
+      border: 0.5pt solid #e2e6ec;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .card-svc h3 {
+      font-size: 9.2px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 0.6mm;
+    }
+
+    .card-svc p {
+      font-size: 7.3px;
+      line-height: 1.38;
+      color: var(--body);
+    }
+    .flyer.hi .card-svc p { font-size: 7.4px; line-height: 1.42; }
+
+    /* 3-Step Process Band */
+    .process {
+      margin-top: 3mm;
+      background: var(--amber-soft);
+      border: 0.6pt solid #edd7a0;
+      border-radius: 7px;
+      padding: 2.4mm 3.2mm;
+    }
+
+    .process-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2.5mm;
+      margin-top: 1.1mm;
+    }
+
+    .step strong {
+      display: block;
+      font-size: 7.7px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .step span {
+      display: block;
+      font-size: 6.7px;
+      color: #5c5138;
+      margin-top: 0.3mm;
+      line-height: 1.3;
+    }
+
+    /* Industries Section — crisp, balanced, never overflows */
+    .industries {
+      margin-top: 2.5mm;
+      background: #ffffff;
+      border: 0.6pt solid var(--line);
+      border-radius: 7px;
+      padding: 3.2mm 3.6mm 3.4mm;
+    }
+    .flyer.hi .industries {
+      border-color: var(--ivory-line);
+    }
+    .ind-label {
+      display: block;
+      font-size: 7.4px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ink);
+      margin-bottom: 1.8mm;
+    }
+    .flyer.hi .ind-label {
+      text-transform: none;
+      letter-spacing: 0.02em;
+      font-size: 8.6px;
+    }
+    .ind-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.6mm;
+    }
+    .chip {
+      font-size: 7.5px;
+      font-weight: 600;
+      color: #1f2937;
+      background: var(--surface);
+      border: 0.5pt solid #d9dfe6;
+      border-radius: 999px;
+      padding: 2.5px 8.5px;
+    }
+    .flyer.hi .chip {
+      font-size: 7.8px;
+      background: var(--ivory);
+      border-color: #ddd8cc;
+      padding: 2.5px 8.5px;
+    }
+
+    /* Obsidian Velvet Footer CTA */
+    .cta-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5mm;
+      margin-top: 3.5mm;
+      flex-shrink: 0;
+    }
+
+    .cta {
+      background: radial-gradient(circle at 22% 18%, #1c2430 0%, #0d1218 68%, #080b0f 100%);
+      color: #fff;
+      border-radius: 9px;
+      padding: 3.6mm 4.4mm;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3.5mm;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cta::after {
+      content: "";
+      position: absolute;
+      right: -22mm;
+      bottom: -24mm;
+      width: 58mm;
+      height: 58mm;
+      border-radius: 999px;
+      border: 0.6pt solid rgba(245, 198, 56, 0.16);
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .cta-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1mm;
+      position: relative;
+      z-index: 1;
+    }
+
+    .wa-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4.5px;
+      font-size: 7px;
+      font-weight: 700;
+      color: var(--wa);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .flyer.hi .wa-tag {
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 7.8px;
+    }
+
+    .wa-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--wa);
+    }
+
+    .cta-phone {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.06;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cta-sub {
+      font-size: 7.6px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .cta-web {
+      display: inline-block;
+      width: fit-content;
+      font-size: 8.6px;
+      font-weight: 700;
+      color: #f7cf4d;
+      margin-top: 0.8mm;
+      padding-top: 1.2mm;
+      border-top: 0.5pt solid rgba(247, 207, 77, 0.3);
+      letter-spacing: 0.03em;
+    }
+
+    .qrs {
+      display: flex;
+      gap: 2.2mm;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .qr-box {
+      background: #fff;
+      border-radius: 6px;
+      padding: 1.4mm 1.4mm 1mm;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.7mm;
+      width: 15.8mm;
+    }
+
+    .qr-box svg {
+      width: 12.2mm;
+      height: 12.2mm;
+      display: block;
+    }
+
+    .qr-box span {
+      font-size: 5.2px;
+      font-weight: 800;
+      color: var(--ink);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .flyer.hi .qr-box span {
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 5.7px;
+    }
+
+    .footnote {
+      display: flex;
+      justify-content: space-between;
+      font-size: 6.7px;
+      color: var(--muted);
+    }
+
+    @media print {
+      @page {
+        size: A5 portrait;
+        margin: 0;
+      }
+      html, body {
+        background: #fff;
+        padding: 0;
+        gap: 0;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .toolbar, .page-label { display: none !important; }
+      .pages { gap: 0; }
+      .page-wrap { page-break-after: always; }
+      .page-wrap:last-child { page-break-after: auto; }
+      .flyer {
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+        margin: 0;
+      }
+      .flyer, .flyer *, .cta, .proof-item, .process {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-info">
+      <h1>isomorphic.in — A5 Flyer / Pamphlet (English + Hindi)</h1>
+      <p>Exact A5 (148 × 210 mm) • Double-sided • Scannable WhatsApp &amp; Website QR</p>
+    </div>
+    <button class="btn-print" onclick="window.print()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print / Save PDF
+    </button>
+  </div>
+
+  <div class="pages">
+    <!-- PAGE 1: ENGLISH -->
+    <div class="page-wrap">
+      <div class="page-label">Page 1 — English (A5: 148 × 210 mm)</div>
+      <div class="flyer en">
+        <div>
+          <div class="top-bar">
+            <img src="./isomorphic-logo.png" alt="isomorphic" class="logo" />
+            <span class="top-badge">isomorphic.in</span>
+          </div>
+
+          <div class="hero">
+            <div class="hero-glow"></div>
+            <h2>Build Your<br />Website &amp;<br />Mobile App<span class="dot">.</span></h2>
+            <p>
+              Give your business a modern, trustworthy online presence with transparent pricing, so customers find you easily and connect directly.
+            </p>
+          </div>
+
+          <div class="proof-bar">
+            <div class="proof-item"><strong>Fair Pricing</strong><span>Clear &amp; honest value</span></div>
+            <div class="proof-item"><strong>Mobile-First</strong><span>Crisp on every phone</span></div>
+            <div class="proof-item"><strong>Fast Launch</strong><span>Zero tech headaches</span></div>
+          </div>
+
+          <div class="sec-label">What We Build</div>
+          <div class="grid-2">
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">01</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+              </div>
+              <h3>Business Websites</h3>
+              <p>Modern websites with SEO setup, maps, and instant WhatsApp button.</p>
+            </div>
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">02</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+              </div>
+              <h3>Mobile Apps</h3>
+              <p>Smooth Android &amp; iOS apps for customers, bookings, and staff workflows.</p>
+            </div>
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">03</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+              </div>
+              <h3>Online Catalogues</h3>
+              <p>Showcase products, live availability, prices, and printable QR codes.</p>
+            </div>
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">04</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+              </div>
+              <h3>Dashboards &amp; AI</h3>
+              <p>Admin panels, billing tools, and custom software built for your team.</p>
+            </div>
+          </div>
+
+          <div class="process">
+            <div class="sec-label" style="margin-bottom:0;color:#8a5a00;">How It Works</div>
+            <div class="process-grid">
+              <div class="step"><strong>1. Share Idea</strong><span>Send your details on WhatsApp.</span></div>
+              <div class="step"><strong>2. Design &amp; Build</strong><span>We craft your site or app.</span></div>
+              <div class="step"><strong>3. Go Live</strong><span>Launch on your domain fast.</span></div>
+            </div>
+          </div>
+
+          <div class="industries">
+            <span class="ind-label">Ideal For Every Business</span>
+            <div class="ind-grid">
+              <span class="chip">Pharmacies</span>
+              <span class="chip">Clinics &amp; Hospitals</span>
+              <span class="chip">Retail Shops</span>
+              <span class="chip">Restaurants &amp; Cafes</span>
+              <span class="chip">Schools &amp; Coaching</span>
+              <span class="chip">Local Brands</span>
+              <span class="chip">Startups</span>
+              <span class="chip">Service Providers</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cta-wrap">
+          <div class="cta">
+            <div class="cta-left">
+              <div class="wa-tag"><span class="wa-dot"></span>Message on WhatsApp</div>
+              <div class="cta-phone">+91 97200 20440</div>
+              <div class="cta-sub">Message us today for a free consultation.</div>
+              <div class="cta-web">isomorphic.in</div>
+            </div>
+            <div class="qrs">
+              <div class="qr-box">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges"><path stroke="#0f141a" d="M0 0.5h7m1 0h1m3 0h2m1 0h1m2 0h7M0 1.5h1m5 0h1m2 0h2m1 0h2m1 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m5 0h1m5 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m4 0h1m2 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h2m1 0h6m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m2 0h1m1 0h1m1 0h1M0 8.5h1m3 0h1m1 0h3m1 0h1m1 0h2m2 0h6m2 0h1M1 9.5h3m1 0h1m1 0h1m2 0h6m4 0h2m1 0h1M3 10.5h1m2 0h2m1 0h1m3 0h5m1 0h4M1 11.5h2m1 0h2m2 0h1m3 0h2m1 0h2m2 0h1m2 0h2M4 12.5h3m3 0h3m3 0h1m1 0h1m2 0h4M0 13.5h4m9 0h2m5 0h1m2 0h1M3 14.5h1m1 0h4m1 0h1m4 0h1m2 0h5M2 15.5h4m2 0h1m3 0h1m4 0h4m1 0h2M0 16.5h3m3 0h2m1 0h1m1 0h1m1 0h10M8 17.5h3m1 0h1m1 0h1m1 0h1m3 0h1M0 18.5h7m1 0h2m1 0h4m1 0h1m1 0h1m1 0h1M0 19.5h1m5 0h1m2 0h3m1 0h1m1 0h2m3 0h5M0 20.5h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h8M0 21.5h1m1 0h3m1 0h1m2 0h1m3 0h3m1 0h3m2 0h1m1 0h1M0 22.5h1m1 0h3m1 0h1m2 0h1m6 0h3m2 0h1m1 0h1M0 23.5h1m5 0h1m5 0h1m1 0h2m2 0h6M0 24.5h7m1 0h1m2 0h1m1 0h3m1 0h2m3 0h3"/></svg>
+                <span>WhatsApp</span>
+              </div>
+              <div class="qr-box">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges"><path stroke="#0f141a" d="M0 0.5h7m3 0h1m2 0h2m3 0h7M0 1.5h1m5 0h1m1 0h2m1 0h3m2 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h2m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m1 0h5m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m5 0h2m2 0h1m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m5 0h3m3 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2M0 8.5h1m5 0h1m1 0h2m1 0h1m1 0h2m2 0h2m2 0h3M0 9.5h1m1 0h3m3 0h1m3 0h4m1 0h1m1 0h5M0 10.5h2m2 0h1m1 0h1m1 0h1m1 0h3m2 0h1m2 0h2m1 0h1m1 0h2M1 11.5h2m4 0h5m2 0h1m2 0h1m2 0h2m2 0h1M2 12.5h1m3 0h1m1 0h3m1 0h1m2 0h1m2 0h2m4 0h1M0 13.5h1m1 0h1m1 0h1m4 0h1m3 0h1m1 0h2m2 0h1m3 0h1M0 14.5h1m1 0h3m1 0h2m3 0h5m1 0h1m1 0h3m1 0h2M0 15.5h1m2 0h1m1 0h1m2 0h2m1 0h1m2 0h4m1 0h1m1 0h2m1 0h1M0 16.5h1m2 0h1m2 0h1m1 0h4m3 0h6m1 0h1M8 17.5h3m1 0h2m1 0h2m3 0h1M0 18.5h7m2 0h1m1 0h1m4 0h1m1 0h1m1 0h1m3 0h1M0 19.5h1m5 0h1m3 0h1m1 0h2m1 0h2m3 0h1m2 0h2M0 20.5h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h7m1 0h3M0 21.5h1m1 0h3m1 0h1m3 0h1m3 0h2m1 0h2m4 0h2M0 22.5h1m1 0h3m1 0h1m2 0h4m3 0h1m4 0h2m1 0h1M0 23.5h1m5 0h1m2 0h1m1 0h1m2 0h1m1 0h2m1 0h2m3 0h1M0 24.5h7m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m2 0h1m2 0h1"/></svg>
+                <span>Website</span>
+              </div>
+            </div>
+          </div>
+          <div class="footnote">
+            <span>Websites · Mobile Apps · Custom Software</span>
+            <span>Direct Support</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE 2: HINDI -->
+    <div class="page-wrap">
+      <div class="page-label">Page 2 — हिंदी (A5: 148 × 210 mm)</div>
+      <div class="flyer hi">
+        <div>
+          <div class="top-bar">
+            <img src="./isomorphic-logo.png" alt="isomorphic" class="logo" />
+            <span class="top-badge">isomorphic.in</span>
+          </div>
+
+          <div class="hero">
+            <div class="hero-glow"></div>
+            <h2>अपने बिज़नेस के लिए<br />वेबसाइट या<br />मोबाइल ऐप बनवाएँ<span class="dot">।</span></h2>
+            <p>
+              अपने बिज़नेस को आधुनिक और भरोसेमंद ऑनलाइन पहचान दें। पारदर्शी व उचित मूल्य पर ऐसी वेबसाइट और ऐप जो ग्राहकों को सीधे आपसे जोड़ें।
+            </p>
+          </div>
+
+          <div class="proof-bar">
+            <div class="proof-item"><strong>उचित मूल्य</strong><span>पारदर्शी और सही दाम</span></div>
+            <div class="proof-item"><strong>मोबाइल-फ्रेंडली</strong><span>हर फोन पर शानदार</span></div>
+            <div class="proof-item"><strong>तेज़ लॉन्च</strong><span>बिना झंझट तैयार</span></div>
+          </div>
+
+          <div class="sec-label">हमारी सेवाएँ</div>
+          <div class="grid-2">
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">01</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+              </div>
+              <h3>बिज़नेस वेबसाइट</h3>
+              <p>SEO, मैप लोकेशन और डायरेक्ट WhatsApp बटन के साथ आधुनिक वेबसाइट।</p>
+            </div>
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">02</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+              </div>
+              <h3>मोबाइल ऐप</h3>
+              <p>ग्राहक बुकिंग, कैटलॉग और काम को आसान बनाने वाले Android व iOS ऐप।</p>
+            </div>
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">03</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+              </div>
+              <h3>ऑनलाइन कैटलॉग</h3>
+              <p>QR कोड के साथ प्रोडक्ट, दाम और उपलब्धता मोबाइल पर तुरंत दिखाएँ।</p>
+            </div>
+            <div class="card-svc">
+              <div class="svc-top">
+                <span class="svc-num">04</span>
+                <span class="svc-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+              </div>
+              <h3>डैशबोर्ड एवं AI</h3>
+              <p>एडमिन पैनल, बिलिंग और आपके काम के अनुसार कस्टम सॉफ्टवेयर।</p>
+            </div>
+          </div>
+
+          <div class="process">
+            <div class="sec-label" style="margin-bottom:0;color:#8a5a00;">कैसे शुरू करें</div>
+            <div class="process-grid">
+              <div class="step"><strong>1. जानकारी भेजें</strong><span>WhatsApp पर अपनी ज़रूरत बताएँ।</span></div>
+              <div class="step"><strong>2. डिज़ाइन व निर्माण</strong><span>हम आपकी साइट या ऐप बनाएँगे।</span></div>
+              <div class="step"><strong>3. लाइव लॉन्च</strong><span>तेज़ी से ऑनलाइन शुरू करें।</span></div>
+            </div>
+          </div>
+
+          <div class="industries">
+            <span class="ind-label">इनके लिए सबसे उपयोगी</span>
+            <div class="ind-grid">
+              <span class="chip">मेडिकल स्टोर</span>
+              <span class="chip">क्लिनिक एवं अस्पताल</span>
+              <span class="chip">दुकानें एवं शोरूम</span>
+              <span class="chip">रेस्टोरेंट व कैफ़े</span>
+              <span class="chip">स्कूल व कोचिंग</span>
+              <span class="chip">लोकल ब्रांड्स</span>
+              <span class="chip">स्टार्टअप्स</span>
+              <span class="chip">सर्विस बिज़नेस</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cta-wrap">
+          <div class="cta">
+            <div class="cta-left">
+              <div class="wa-tag"><span class="wa-dot"></span>WhatsApp पर संदेश भेजें</div>
+              <div class="cta-phone">+91 97200 20440</div>
+              <div class="cta-sub">मुफ़्त परामर्श के लिए आज ही WhatsApp करें।</div>
+              <div class="cta-web">isomorphic.in</div>
+            </div>
+            <div class="qrs">
+              <div class="qr-box">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges"><path stroke="#0f141a" d="M0 0.5h7m1 0h1m3 0h2m1 0h1m2 0h7M0 1.5h1m5 0h1m2 0h2m1 0h2m1 0h2m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m5 0h1m5 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m4 0h1m2 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m3 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h2m1 0h6m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2m2 0h1m1 0h1m1 0h1M0 8.5h1m3 0h1m1 0h3m1 0h1m1 0h2m2 0h6m2 0h1M1 9.5h3m1 0h1m1 0h1m2 0h6m4 0h2m1 0h1M3 10.5h1m2 0h2m1 0h1m3 0h5m1 0h4M1 11.5h2m1 0h2m2 0h1m3 0h2m1 0h2m2 0h1m2 0h2M4 12.5h3m3 0h3m3 0h1m1 0h1m2 0h4M0 13.5h4m9 0h2m5 0h1m2 0h1M3 14.5h1m1 0h4m1 0h1m4 0h1m2 0h5M2 15.5h4m2 0h1m3 0h1m4 0h4m1 0h2M0 16.5h3m3 0h2m1 0h1m1 0h1m1 0h10M8 17.5h3m1 0h1m1 0h1m1 0h1m3 0h1M0 18.5h7m1 0h2m1 0h4m1 0h1m1 0h1m1 0h1M0 19.5h1m5 0h1m2 0h3m1 0h1m1 0h2m3 0h5M0 20.5h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h8M0 21.5h1m1 0h3m1 0h1m2 0h1m3 0h3m1 0h3m2 0h1m1 0h1M0 22.5h1m1 0h3m1 0h1m2 0h1m6 0h3m2 0h1m1 0h1M0 23.5h1m5 0h1m5 0h1m1 0h2m2 0h6M0 24.5h7m1 0h1m2 0h1m1 0h3m1 0h2m3 0h3"/></svg>
+                <span>WhatsApp</span>
+              </div>
+              <div class="qr-box">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" shape-rendering="crispEdges"><path stroke="#0f141a" d="M0 0.5h7m3 0h1m2 0h2m3 0h7M0 1.5h1m5 0h1m1 0h2m1 0h3m2 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h2m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h3m1 0h5m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m5 0h2m2 0h1m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m5 0h3m3 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h2M0 8.5h1m5 0h1m1 0h2m1 0h1m1 0h2m2 0h2m2 0h3M0 9.5h1m1 0h3m3 0h1m3 0h4m1 0h1m1 0h5M0 10.5h2m2 0h1m1 0h1m1 0h1m1 0h3m2 0h1m2 0h2m1 0h1m1 0h2M1 11.5h2m4 0h5m2 0h1m2 0h1m2 0h2m2 0h1M2 12.5h1m3 0h1m1 0h3m1 0h1m2 0h1m2 0h2m4 0h1M0 13.5h1m1 0h1m1 0h1m4 0h1m3 0h1m1 0h2m2 0h1m3 0h1M0 14.5h1m1 0h3m1 0h2m3 0h5m1 0h1m1 0h3m1 0h2M0 15.5h1m2 0h1m1 0h1m2 0h2m1 0h1m2 0h4m1 0h1m1 0h2m1 0h1M0 16.5h1m2 0h1m2 0h1m1 0h4m3 0h6m1 0h1M8 17.5h3m1 0h2m1 0h2m3 0h1M0 18.5h7m2 0h1m1 0h1m4 0h1m1 0h1m1 0h1m3 0h1M0 19.5h1m5 0h1m3 0h1m1 0h2m1 0h2m3 0h1m2 0h2M0 20.5h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h7m1 0h3M0 21.5h1m1 0h3m1 0h1m3 0h1m3 0h2m1 0h2m4 0h2M0 22.5h1m1 0h3m1 0h1m2 0h4m3 0h1m4 0h2m1 0h1M0 23.5h1m5 0h1m2 0h1m1 0h1m2 0h1m1 0h2m1 0h2m3 0h1M0 24.5h7m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m2 0h1m2 0h1"/></svg>
+                <span>वेबसाइट</span>
+              </div>
+            </div>
+          </div>
+          <div class="footnote">
+            <span>वेबसाइट · मोबाइल ऐप · कस्टम सॉफ्टवेयर</span>
+            <span>सीधा सपोर्ट</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
