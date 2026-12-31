@@ -4,71 +4,17 @@ import {
   QrCode,
   Lock,
   Clock,
-  CheckCircle2,
   ArrowRight,
   Globe,
   SlidersHorizontal,
+  FileText,
 } from "lucide-react";
-import { formatInr } from "@/lib/utils";
 import {
   DashboardShowcase,
   TemplateGallerySection,
 } from "@/components/landing/LandingShowcase";
 import { MandateTicker } from "@/components/landing/MandateTicker";
-
-const PUBLIC_PRICING_PLANS = [
-  {
-    key: "basic",
-    name: "Basic",
-    badge: null as string | null,
-    price: 1499,
-    gstNote: "+ 18% GST",
-    description: "Essential UPFSDA-ready website for standalone retail medical shops.",
-    featured: false,
-    features: [
-      "Branded public pharmacy website",
-      "Licence & pharmacist details display",
-      "Separate internal & weekly published stock",
-      "Counter QR code (PNG, SVG & printable A4 PDF)",
-      "Mobile-first responsive design",
-      "Direct WhatsApp & call buttons",
-    ],
-  },
-  {
-    key: "standard",
-    name: "Standard",
-    badge: "Most Picked",
-    price: 2499,
-    gstNote: "+ 18% GST",
-    description: "Complete solution for growing retail pharmacies with custom domain & Excel tools.",
-    featured: true,
-    features: [
-      "Everything in Basic plan",
-      "Choice of all modern website templates",
-      "Custom domain mapping & SSL setup",
-      "Excel bulk import & export",
-      "Publication history & snapshot rollback",
-      "Priority WhatsApp & setup support",
-    ],
-  },
-  {
-    key: "hospital",
-    name: "Hospital Pharmacy",
-    badge: "Hospital Premise",
-    price: 4999,
-    gstNote: "+ 18% GST",
-    description: "Purpose-built for hospital premise & in-patient pharmacies with PTR/PTC disclosures.",
-    featured: false,
-    features: [
-      "Everything in Standard plan",
-      "Hospital-grade institutional templates",
-      "Manufacturer, Brand & Generic disclosures",
-      "Configurable PTR (Hospital) & PTC (Patient) table",
-      "Hospital registration & department info",
-      "Dedicated onboarding & staff access controls",
-    ],
-  },
-];
+import { PricingSection } from "@/components/landing/PricingSection";
 
 export default function HomePage() {
   return (
@@ -140,6 +86,22 @@ export default function HomePage() {
             <h1 className="iso-fade-2 mt-6 text-4xl font-bold tracking-tight text-[#073431] sm:text-6xl leading-[1.08]">
               Modern websites &amp; stock portals for pharmacies.
             </h1>
+
+            <div className="iso-fade-2 mt-5 flex justify-center">
+              <Link
+                href="/mandate"
+                className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-950 shadow-xs transition-colors hover:bg-amber-100 sm:text-sm"
+              >
+                <FileText className="h-4 w-4 shrink-0 text-amber-700" />
+                <span>
+                  UPFSDA Mandate · Date: <strong>01/10/2026</strong> · Letter No.{" "}
+                  <strong>एफ0एस0डी0ए0/आ0कै0/2026-27/838</strong>
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-bold text-[#073431] underline underline-offset-2">
+                  Read Order <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            </div>
 
             <p className="iso-fade-2 mt-4 text-xl font-semibold tracking-tight text-emerald-700 sm:text-2xl">
               Live in 30 minutes after you submit your data.
@@ -315,96 +277,7 @@ export default function HomePage() {
         className="border-t border-slate-100 bg-[#f4fbf9] py-16 md:py-24 scroll-mt-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-              Pricing
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#073431] sm:text-4xl">
-              Configurable Pilot Plans
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Starting plans designed for retail medical shops and hospital pharmacies.
-            </p>
-          </div>
-
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {PUBLIC_PRICING_PLANS.map((plan) => {
-              const featured = plan.featured;
-              return (
-                <div
-                  key={plan.key}
-                  className={`relative flex flex-col justify-between rounded-3xl p-7 ${
-                    featured
-                      ? "bg-[#073431] text-white shadow-xl shadow-emerald-950/20 ring-2 ring-amber-400"
-                      : "border border-slate-200 bg-white text-slate-900 shadow-xs"
-                  }`}
-                >
-                  {featured && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#073431] shadow-sm whitespace-nowrap">
-                      Most Picked
-                    </div>
-                  )}
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-lg font-bold">{plan.name}</h3>
-                      {plan.badge && !featured && (
-                        <span className="rounded-full bg-blue-50 px-3 py-0.5 text-[10px] font-bold text-blue-800 border border-blue-200">
-                          {plan.badge}
-                        </span>
-                      )}
-                    </div>
-                    <p
-                      className={`mt-1.5 text-xs ${
-                        featured ? "text-emerald-100/75" : "text-slate-500"
-                      }`}
-                    >
-                      {plan.description}
-                    </p>
-                    <div className="mt-5 flex items-baseline gap-2 flex-wrap">
-                      <span className="text-4xl font-bold tracking-tight">
-                        {formatInr(plan.price)}
-                      </span>
-                      <span
-                        className={`text-xs font-semibold ${
-                          featured ? "text-amber-300" : "text-slate-500"
-                        }`}
-                      >
-                        {plan.gstNote}
-                      </span>
-                    </div>
-
-                    <ul
-                      className={`mt-6 space-y-2.5 text-sm ${
-                        featured ? "text-emerald-50/90" : "text-slate-600"
-                      }`}
-                    >
-                      {plan.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2.5">
-                          <CheckCircle2
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              featured ? "text-[#dcf5b0]" : "text-emerald-600"
-                            }`}
-                          />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link
-                    href="/register"
-                    className={`mt-8 inline-flex h-11 w-full items-center justify-center rounded-full text-sm font-semibold transition-all ${
-                      featured
-                        ? "bg-[#dcf5b0] text-[#073431] hover:brightness-95"
-                        : "bg-[#073431] text-white hover:opacity-90"
-                    }`}
-                  >
-                    Contact Us for {plan.name}
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
+          <PricingSection />
         </div>
       </section>
 
