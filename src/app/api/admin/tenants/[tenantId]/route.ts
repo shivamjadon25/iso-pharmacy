@@ -4,6 +4,7 @@ import { connectDB, isValidObjectId, toObjectId } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/tenant/context";
 import { brandingSettingsSchema } from "@/lib/validators";
 import { ADMIN_GRANTABLE_OWNER_FEATURES, PERMISSIONS } from "@/lib/constants";
+import { hashPassword } from "@/lib/security/password";
 import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http";
 import { recordAuditLog } from "@/lib/audit";
 import {
@@ -14,7 +15,19 @@ import {
   Tenant,
   TenantSettings,
   TenantUser,
+  User,
 } from "@/models";
+
+const createOwnerSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160).toLowerCase(),
+  password: z
+    .string()
+    .min(10, "Password must be at least 10 characters")
+    .max(128)
+    .regex(/[A-Za-z]/, "Password must contain letters")
+    .regex(/[0-9]/, "Password must contain numbers"),
+});
 
 const adminTenantPatchSchema = z.object({
   settings: brandingSettingsSchema.optional(),
@@ -58,7 +71,7 @@ export async function GET(
     await connectDB();
     const tid = toObjectId(tenantId);
 
-    const [tenant, details, settings, licences, pharmacists, domains, ownerMember] =
+    const [tenant, details, settings, licences, pharmacists, domains, ownerMembers] =
       await Promise.all([
         Tenant.findById(tid).lean(),
         PharmacyDetails.findOne({ tenantId: tid }).lean(),
@@ -66,8 +79,9 @@ export async function GET(
         Licence.find({ tenantId: tid }).sort({ createdAt: -1 }).lean(),
         Pharmacist.find({ tenantId: tid }).sort({ isPrimary: -1, createdAt: -1 }).lean(),
         Domain.find({ tenantId: tid }).sort({ type: 1, createdAt: 1 }).lean(),
-        TenantUser.findOne({ tenantId: tid, role: "pharmacy_owner" })
-          .populate("userId", "name email")
+        TenantUser.find({ tenantId: tid, role: "pharmacy_owner", status: "active" })
+          .populate("userId", "name email status lastLoginAt")
+          .sort({ createdAt: 1 })
           .lean(),
       ]);
 
@@ -75,6 +89,7 @@ export async function GET(
       throw new ApiError(404, "Pharmacy not found", "NOT_FOUND");
     }
 
+    const ownerMember = ownerMembers[0] || null;
     const customPerms = ownerMember?.customPermissions || [];
     const grantedFeatureKeys = ADMIN_GRANTABLE_OWNER_FEATURES.filter((feat) =>
       feat.permissions.every((p) => customPerms.includes(p))
@@ -95,6 +110,12 @@ export async function GET(
             grantedFeatureKeys,
           }
         : null,
+      owners: ownerMembers.map((m) => ({
+        membershipId: String(m._id),
+        user: m.userId,
+        status: m.status,
+        createdAt: m.createdAt,
+      })),
       availableFeatures: ADMIN_GRANTABLE_OWNER_FEATURES,
     });
   } catch (err) {
@@ -187,6 +208,94 @@ export async function PATCH(
       ok: true,
       customPermissions: updatedOwnerPermissions,
     });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ tenantId: string }> }
+) {
+  try {
+    verifySameOrigin(req);
+    const ctx = await requireSuperAdmin(req);
+    const { tenantId } = await context.params;
+    if (!isValidObjectId(tenantId)) {
+      throw new ApiError(400, "Invalid tenant ID", "INVALID_ID");
+    }
+
+    const data = createOwnerSchema.parse(await req.json());
+    await connectDB();
+    const tid = toObjectId(tenantId);
+
+    const tenant = await Tenant.findById(tid).select("_id name").lean();
+    if (!tenant) throw new ApiError(404, "Pharmacy not found", "NOT_FOUND");
+
+    let user = await User.findOne({ email: data.email });
+    if (user?.isSuperAdmin) {
+      throw new ApiError(
+        400,
+        "Cannot assign a Super Admin email as a pharmacy owner account.",
+        "INVALID_OWNER_EMAIL"
+      );
+    }
+
+    if (!user) {
+      const passwordHash = await hashPassword(data.password);
+      user = await User.create({
+        name: data.name,
+        email: data.email,
+        passwordHash,
+        isSuperAdmin: false,
+        status: "active",
+        emailVerified: true,
+      });
+    }
+
+    // Inherit any customPermissions already granted to existing owners of this tenant
+    const existingOwner = await TenantUser.findOne({
+      tenantId: tid,
+      role: "pharmacy_owner",
+      status: "active",
+    })
+      .select("customPermissions")
+      .lean();
+
+    const membership = await TenantUser.findOneAndUpdate(
+      { tenantId: tid, userId: user._id },
+      {
+        $set: {
+          role: "pharmacy_owner",
+          status: "active",
+          customPermissions: existingOwner?.customPermissions || [],
+          invitedBy: toObjectId(ctx.userId),
+        },
+      },
+      { upsert: true, new: true }
+    ).lean();
+
+    await recordAuditLog({
+      tenantId,
+      userId: ctx.userId,
+      userEmail: ctx.email,
+      action: "admin.tenant_owner_create",
+      resource: "tenantUsers",
+      resourceId: String(membership._id),
+      after: { email: user.email, name: user.name },
+      severity: "security",
+    });
+
+    return NextResponse.json(
+      {
+        owner: {
+          membershipId: String(membership._id),
+          user: { _id: String(user._id), name: user.name, email: user.email },
+          status: membership.status,
+        },
+      },
+      { status: 201 }
+    );
   } catch (err) {
     return handleApiError(err);
   }

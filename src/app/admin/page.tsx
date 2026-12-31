@@ -32,6 +32,8 @@ import {
   Bell,
   AlertTriangle,
   Sparkles,
+  UserPlus,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +71,7 @@ type AdminSection =
   | "compliance"
   | "plans"
   | "tickets"
+  | "admins"
   | "audit";
 
 type EditorTab = "template" | "branding" | "details" | "permissions";
@@ -128,6 +131,10 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
     title: "Help & Support",
     subtitle: "Respond to pharmacy owner and staff requests",
   },
+  admins: {
+    title: "Super Admins",
+    subtitle: "Create and manage platform administrator accounts",
+  },
   audit: {
     title: "Audit Logs",
     subtitle: "Immutable history of security and admin actions",
@@ -162,6 +169,11 @@ export default function SuperAdminPage() {
   const [editingDomainStatus, setEditingDomainStatus] = useState<string>("verified");
   const [editingDomainPrimary, setEditingDomainPrimary] = useState(false);
 
+  // Super Admin & Tenant Owner creation state
+  const [superAdmins, setSuperAdmins] = useState<any[]>([]);
+  const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
+  const [newOwner, setNewOwner] = useState({ name: "", email: "", password: "" });
+
   const notify = (type: "ok" | "err", msg: string) => {
     setToast({ type, msg });
     setTimeout(() => setToast(null), 4000);
@@ -177,9 +189,18 @@ export default function SuperAdminPage() {
     setLoading(false);
   }, [router]);
 
+  const loadSuperAdmins = useCallback(async () => {
+    const res = await fetch("/api/admin/users");
+    if (res.ok) setSuperAdmins((await res.json()).admins || []);
+  }, []);
+
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (section === "admins") loadSuperAdmins();
+  }, [section, loadSuperAdmins]);
 
   const openTenantEditor = useCallback(async (tenantId: string) => {
     setSection("tenants");
@@ -213,6 +234,7 @@ export default function SuperAdminPage() {
         details: json.details || {},
         grantedOwnerFeatureKeys: json.owner?.grantedFeatureKeys || [],
         ownerEmail: json.owner?.user?.email || "",
+        owners: json.owners || [],
       });
     } else {
       notify("err", "Could not load pharmacy details.");
@@ -314,6 +336,7 @@ export default function SuperAdminPage() {
   ];
 
   const secondaryNav: { key: AdminSection; label: string; icon: any; badge?: number }[] = [
+    { key: "admins", label: "Super Admins", icon: Users },
     { key: "tickets", label: "Help & Support", icon: LifeBuoy, badge: data.stats.openTickets || undefined },
     { key: "compliance", label: "Compliance", icon: ShieldCheck },
     { key: "audit", label: "Audit Logs", icon: FileText },
@@ -1134,34 +1157,118 @@ export default function SuperAdminPage() {
                   )}
 
                   {editorTab === "permissions" && (
-                    <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-xs space-y-5">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">
-                          Owner Dashboard Access ({tenantEditor.ownerEmail || "owner"})
-                        </h3>
-                        <p className="mt-1 text-xs text-slate-500">
-                          By default, owners can only add/remove medicines, manage internal stock, publish public stock, download QR codes, and contact support. Turn ON a card to unlock it for this owner.
-                        </p>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {ADMIN_GRANTABLE_OWNER_FEATURES.map((feat) => (
-                          <ToggleCard
-                            key={feat.key}
-                            checked={tenantEditor.grantedOwnerFeatureKeys.includes(feat.key)}
-                            accent="emerald"
-                            label={feat.label}
-                            description={feat.description}
-                            onChange={(next) => {
-                              const set = new Set<string>(tenantEditor.grantedOwnerFeatureKeys);
-                              if (next) set.add(feat.key);
-                              else set.delete(feat.key);
-                              setTenantEditor({
-                                ...tenantEditor,
-                                grantedOwnerFeatureKeys: Array.from(set),
-                              });
-                            }}
+                    <div className="space-y-5">
+                      {/* Tenant Owner Accounts List & Add Form */}
+                      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-xs space-y-4">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            Owner Accounts for {tenantEditor.tenant?.name}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            Create a new owner account (or link an existing pharmacy user email) to manage this pharmacy&apos;s medicines and stock.
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          {(tenantEditor.owners || []).map((o: any) => (
+                            <div
+                              key={o.membershipId}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-[#f4fbf9] px-4 py-2.5 text-xs"
+                            >
+                              <div>
+                                <div className="font-semibold text-[#073431]">
+                                  {o.user?.name || "Owner"}
+                                </div>
+                                <div className="text-slate-500">{o.user?.email}</div>
+                              </div>
+                              <StatusPill status={o.status || "active"} />
+                            </div>
+                          ))}
+                          {(!tenantEditor.owners || tenantEditor.owners.length === 0) && (
+                            <p className="text-xs text-slate-400">
+                              No owner accounts linked yet. Add one below.
+                            </p>
+                          )}
+                        </div>
+
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const res = await fetch(`/api/admin/tenants/${selectedTenantId}`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify(newOwner),
+                            });
+                            const d = await res.json();
+                            if (!res.ok) {
+                              return notify("err", d.error || "Could not create owner account.");
+                            }
+                            notify("ok", `Owner account added: ${newOwner.email}`);
+                            setNewOwner({ name: "", email: "", password: "" });
+                            openTenantEditor(selectedTenantId);
+                          }}
+                          className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4"
+                        >
+                          <Input
+                            required
+                            placeholder="Owner Name"
+                            value={newOwner.name}
+                            onChange={(e) => setNewOwner({ ...newOwner, name: e.target.value })}
                           />
-                        ))}
+                          <Input
+                            required
+                            type="email"
+                            placeholder="owner@pharmacy.in"
+                            value={newOwner.email}
+                            onChange={(e) => setNewOwner({ ...newOwner, email: e.target.value })}
+                          />
+                          <Input
+                            required
+                            type="password"
+                            minLength={10}
+                            placeholder="Password (10+ letters & nums)"
+                            value={newOwner.password}
+                            onChange={(e) => setNewOwner({ ...newOwner, password: e.target.value })}
+                          />
+                          <button
+                            type="submit"
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                          >
+                            <UserPlus className="h-3.5 w-3.5" /> Add Owner
+                          </button>
+                        </form>
+                      </div>
+
+                      {/* Owner Permission Toggles */}
+                      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-xs space-y-5">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            Owner Dashboard Access ({tenantEditor.ownerEmail || "owner"})
+                          </h3>
+                          <p className="mt-1 text-xs text-slate-500">
+                            By default, owners can only add/remove medicines, manage internal stock, publish public stock, download QR codes, and contact support. Turn ON a card to unlock it for this owner.
+                          </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {ADMIN_GRANTABLE_OWNER_FEATURES.map((feat) => (
+                            <ToggleCard
+                              key={feat.key}
+                              checked={tenantEditor.grantedOwnerFeatureKeys.includes(feat.key)}
+                              accent="emerald"
+                              label={feat.label}
+                              description={feat.description}
+                              onChange={(next) => {
+                                const set = new Set<string>(tenantEditor.grantedOwnerFeatureKeys);
+                                if (next) set.add(feat.key);
+                                else set.delete(feat.key);
+                                setTenantEditor({
+                                  ...tenantEditor,
+                                  grantedOwnerFeatureKeys: Array.from(set),
+                                });
+                              }}
+                            />
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1479,6 +1586,97 @@ export default function SuperAdminPage() {
                   No support tickets yet.
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ================= SUPER ADMINS ================= */}
+          {section === "admins" && !selectedTenantId && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-xs space-y-4">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Create New Super Admin
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Super Admins have full access to all pharmacies, domains, templates, verification queues, and settings.
+                  </p>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const res = await fetch("/api/admin/users", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(newAdmin),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) {
+                      return notify("err", d.error || "Could not create Super Admin.");
+                    }
+                    notify("ok", `Super Admin created: ${newAdmin.email}`);
+                    setNewAdmin({ name: "", email: "", password: "" });
+                    loadSuperAdmins();
+                  }}
+                  className="grid gap-3 sm:grid-cols-4"
+                >
+                  <Input
+                    required
+                    placeholder="Full Name"
+                    value={newAdmin.name}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })}
+                  />
+                  <Input
+                    required
+                    type="email"
+                    placeholder="admin@isomorphic.in"
+                    value={newAdmin.email}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
+                  />
+                  <Input
+                    required
+                    type="password"
+                    minLength={10}
+                    placeholder="Password (10+ letters & nums)"
+                    value={newAdmin.password}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> Create Admin
+                  </button>
+                </form>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#eef1ef] text-[11px] font-semibold text-slate-600">
+                    <tr>
+                      <th className="rounded-l-lg px-4 py-3">Name</th>
+                      <th className="px-4 py-3">Email</th>
+                      <th className="px-4 py-3">MFA</th>
+                      <th className="px-4 py-3">Last Login</th>
+                      <th className="rounded-r-lg px-4 py-3 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {superAdmins.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-semibold text-slate-900">{a.name}</td>
+                        <td className="px-4 py-3 text-slate-600">{a.email}</td>
+                        <td className="px-4 py-3">{a.mfaEnabled ? "Enabled" : "Off"}</td>
+                        <td className="px-4 py-3 text-slate-500">
+                          {a.lastLoginAt ? formatDateTime(a.lastLoginAt) : "Never"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <StatusPill status={a.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
