@@ -7,12 +7,22 @@ function isRootHost(hostname: string): boolean {
   const baseDomain = (
     process.env.PLATFORM_BASE_DOMAIN || "isomorphic.in"
   ).toLowerCase();
+  let appHost = "";
+  try {
+    if (process.env.NEXT_PUBLIC_APP_URL) {
+      appHost = new URL(process.env.NEXT_PUBLIC_APP_URL).hostname.toLowerCase();
+    }
+  } catch {
+    appHost = "";
+  }
   return (
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
     hostname === baseDomain ||
+    hostname === appHost ||
     hostname === `www.${baseDomain}` ||
     hostname === `app.${baseDomain}` ||
+    hostname === `pharmacy.${baseDomain}` ||
     hostname.endsWith(".vercel.app")
   );
 }
