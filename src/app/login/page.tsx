@@ -122,7 +122,7 @@ export default function LoginPage() {
                   />
                 </div>
               )}
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="submit" className="w-full" loading={loading}>
                 {loading ? "Signing in..." : mfaRequired ? "Verify & Sign In" : "Sign In"}
               </Button>
             </form>

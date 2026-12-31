@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Store, Building2, ArrowLeft, CheckCircle2, Send } from "lucide-react";
+import { Store, Building2, ArrowLeft, CheckCircle2, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -351,7 +351,11 @@ export default function RegisterInquiryPage() {
                     disabled={loading}
                     className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#073431] text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-60"
                   >
-                    <Send className="h-4 w-4" />
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
                     {loading ? "Submitting Request..." : "Submit Website Request"}
                   </button>
                 </form>

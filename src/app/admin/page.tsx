@@ -35,6 +35,7 @@ import {
   UserPlus,
   Users,
   Inbox,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,14 +163,21 @@ export default function SuperAdminPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
-  async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  async function withBusy<T>(
+    label: string,
+    fn: () => Promise<T>,
+    key?: string
+  ): Promise<T> {
     setBusyLabel(label);
+    setBusyKey(key || label);
     try {
       return await fn();
     } finally {
       setBusyLabel(null);
+      setBusyKey(null);
     }
   }
 
@@ -357,21 +365,29 @@ export default function SuperAdminPage() {
     }
   }
 
-  async function adminAction(payload: Record<string, unknown>, successText: string) {
-    await withBusy("Applying changes...", async () => {
-      const res = await fetch("/api/admin/actions", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        notify("ok", successText);
-        await load();
-      } else {
-        const d = await res.json().catch(() => ({}));
-        notify("err", d.error || "Action failed.");
-      }
-    });
+  async function adminAction(
+    payload: Record<string, unknown>,
+    successText: string,
+    actionKey?: string
+  ) {
+    await withBusy(
+      "Applying changes...",
+      async () => {
+        const res = await fetch("/api/admin/actions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          notify("ok", successText);
+          await load();
+        } else {
+          const d = await res.json().catch(() => ({}));
+          notify("err", d.error || "Action failed.");
+        }
+      },
+      actionKey || `${String(payload.action || "action")}-${String(payload.domainId || payload.tenantId || payload.resourceId || payload.ticketId || "")}`
+    );
   }
 
   async function updateInquiryStatus(
@@ -379,28 +395,38 @@ export default function SuperAdminPage() {
     status: "contacted" | "archived" | "new" | "onboarded",
     successMsg: string
   ) {
-    await withBusy("Updating inquiry...", async () => {
-      const res = await fetch("/api/admin/inquiries", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inquiryId, status }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        notify("err", d.error || "Could not update inquiry status.");
-        return;
-      }
-      setInquiries((prev) =>
-        prev.map((item) => (item.id === inquiryId ? { ...item, status } : item))
-      );
-      notify("ok", successMsg);
-      await load();
-    });
+    await withBusy(
+      "Updating inquiry...",
+      async () => {
+        const res = await fetch("/api/admin/inquiries", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ inquiryId, status }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          notify("err", d.error || "Could not update inquiry status.");
+          return;
+        }
+        setInquiries((prev) =>
+          prev.map((item) => (item.id === inquiryId ? { ...item, status } : item))
+        );
+        notify("ok", successMsg);
+        await load();
+      },
+      `inq-${status}-${inquiryId}`
+    );
   }
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
+    await withBusy(
+      "Signing out...",
+      async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        router.push("/login");
+      },
+      "logout"
+    );
   }
 
   if (loading || !data) {
@@ -546,10 +572,11 @@ export default function SuperAdminPage() {
       <div className="mt-4 border-t border-slate-100 pt-3">
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-700"
+          disabled={busyKey === "logout"}
+          className="flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
         >
-          <LogOut className="h-4 w-4" />
-          Logout
+          {busyKey === "logout" ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+          {busyKey === "logout" ? "Logging out..." : "Logout"}
         </button>
       </div>
     </div>
@@ -716,7 +743,7 @@ export default function SuperAdminPage() {
                   onClick={saveTenantEditor}
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a] shadow-xs hover:brightness-95 disabled:opacity-60"
                 >
-                  <Save className="h-3.5 w-3.5" />
+                  {editorSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                   {editorSaving ? "Saving..." : "Save Changes"}
                 </button>
               </>
@@ -1030,18 +1057,22 @@ export default function SuperAdminPage() {
                     {inq.status === "new" && (
                       <button
                         type="button"
+                        disabled={busyKey === `inq-contacted-${inq.id}`}
                         onClick={() => updateInquiryStatus(inq.id, "contacted", "Marked as contacted.")}
-                        className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                       >
-                        Mark Contacted
+                        {busyKey === `inq-contacted-${inq.id}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                        {busyKey === `inq-contacted-${inq.id}` ? "Updating..." : "Mark Contacted"}
                       </button>
                     )}
                     {inq.status !== "archived" && inq.status !== "onboarded" && (
                       <button
                         type="button"
+                        disabled={busyKey === `inq-archived-${inq.id}`}
                         onClick={() => updateInquiryStatus(inq.id, "archived", "Inquiry archived.")}
-                        className="inline-flex h-8 items-center rounded-full px-3 text-xs text-slate-500 hover:bg-slate-100"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs text-slate-500 hover:bg-slate-100 disabled:opacity-60"
                       >
+                        {busyKey === `inq-archived-${inq.id}` && <Loader2 className="h-3 w-3 animate-spin" />}
                         Archive
                       </button>
                     )}
@@ -1091,7 +1122,7 @@ export default function SuperAdminPage() {
                           );
                           setEditingInquiryId(null);
                           notify("ok", "Inquiry updated.");
-                        });
+                        }, `edit-inq-${inq.id}`);
                       }}
                       className="grid gap-3 rounded-2xl border border-slate-200 bg-[#f4fbf9] p-4 sm:grid-cols-3"
                     >
@@ -1114,8 +1145,9 @@ export default function SuperAdminPage() {
                         <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => setEditingInquiryId(null)}>
                           Cancel
                         </Button>
-                        <button type="submit" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white">
-                          <Save className="h-3.5 w-3.5" /> Save Changes
+                        <button type="submit" disabled={busyKey === `edit-inq-${inq.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white disabled:opacity-60">
+                          {busyKey === `edit-inq-${inq.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                          {busyKey === `edit-inq-${inq.id}` ? "Saving..." : "Save Changes"}
                         </button>
                       </div>
                     </form>
@@ -1186,7 +1218,7 @@ export default function SuperAdminPage() {
                           inquiryId: "",
                         });
                         await load();
-                      });
+                      }, "create-tenant");
                     }}
                     className="grid gap-3 sm:grid-cols-3"
                   >
@@ -1267,9 +1299,11 @@ export default function SuperAdminPage() {
                       </Button>
                       <button
                         type="submit"
-                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#073431] px-6 text-xs font-semibold text-white hover:opacity-90"
+                        disabled={busyKey === "create-tenant"}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#073431] px-6 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                       >
-                        <Plus className="h-4 w-4" /> Create &amp; Onboard Pharmacy
+                        {busyKey === "create-tenant" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                        {busyKey === "create-tenant" ? "Onboarding..." : "Create & Onboard Pharmacy"}
                       </button>
                     </div>
                   </form>
@@ -1349,6 +1383,7 @@ export default function SuperAdminPage() {
                               size="sm"
                               variant="outline"
                               className="rounded-full"
+                              loading={busyKey === `tenant_status-${t._id}`}
                               onClick={() =>
                                 adminAction(
                                   { action: "tenant_status", tenantId: t._id, status: "active" },
@@ -1363,6 +1398,7 @@ export default function SuperAdminPage() {
                               size="sm"
                               variant="ghost"
                               className="rounded-full text-red-600 hover:bg-red-50"
+                              loading={busyKey === `tenant_status-${t._id}`}
                               onClick={() =>
                                 adminAction(
                                   {
@@ -1763,7 +1799,7 @@ export default function SuperAdminPage() {
                               notify("ok", `Owner account added: ${newOwner.email}`);
                               setNewOwner({ name: "", email: "", password: "" });
                               await openTenantEditor(selectedTenantId);
-                            });
+                            }, "add-owner");
                           }}
                           className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4"
                         >
@@ -1798,9 +1834,11 @@ export default function SuperAdminPage() {
                           </div>
                           <button
                             type="submit"
-                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                            disabled={busyKey === "add-owner"}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                           >
-                            <UserPlus className="h-3.5 w-3.5" /> Add Owner
+                            {busyKey === "add-owner" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+                            {busyKey === "add-owner" ? "Adding..." : "Add Owner"}
                           </button>
                         </form>
                       </div>
@@ -1861,7 +1899,8 @@ export default function SuperAdminPage() {
                         status: newDomainStatus,
                         isPrimary: newDomainPrimary,
                       },
-                      "Custom domain added."
+                      "Custom domain added.",
+                      "domain_create"
                     );
                     setNewDomainHost("");
                   }}
@@ -1906,9 +1945,11 @@ export default function SuperAdminPage() {
                   <div className="sm:col-span-2">
                     <button
                       type="submit"
-                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a] hover:brightness-95"
+                      disabled={busyKey === "domain_create"}
+                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a] hover:brightness-95 disabled:opacity-60"
                     >
-                      <Plus className="h-4 w-4" /> Add Domain
+                      {busyKey === "domain_create" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                      {busyKey === "domain_create" ? "Adding..." : "Add Domain"}
                     </button>
                   </div>
                   <label className="flex items-center gap-2 text-xs text-slate-600 sm:col-span-12">
@@ -1960,17 +2001,20 @@ export default function SuperAdminPage() {
                             <StatusPill status={d.status} />
                             {d.status !== "verified" && (
                               <button
+                                disabled={busyKey === `domain_status-${d._id}`}
                                 onClick={() => adminAction({ action: "domain_status", domainId: d._id, status: "verified" }, "Domain verified.")}
-                                className="inline-flex h-8 items-center rounded-full bg-[#e1f885] px-3 text-xs font-bold text-[#0b2c2a]"
+                                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-3 text-xs font-bold text-[#0b2c2a] disabled:opacity-60"
                               >
-                                Verify
+                                {busyKey === `domain_status-${d._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                                {busyKey === `domain_status-${d._id}` ? "Verifying..." : "Verify"}
                               </button>
                             )}
                             <button
+                              disabled={busyKey === `domain_delete-${d._id}`}
                               onClick={() => adminAction({ action: "domain_delete", domainId: d._id }, "Domain removed.")}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-600 hover:bg-red-50"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-600 hover:bg-red-50 disabled:opacity-60"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              {busyKey === `domain_delete-${d._id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                             </button>
                           </div>
                         </div>
@@ -1989,6 +2033,7 @@ export default function SuperAdminPage() {
                           <div className="flex gap-2 justify-end sm:col-span-4">
                             <Button size="sm" variant="outline" className="rounded-full" onClick={() => setEditingDomainId(null)}>Cancel</Button>
                             <button
+                              disabled={busyKey === `domain_update-${d._id}`}
                               onClick={async () => {
                                 await adminAction(
                                   { action: "domain_update", domainId: d._id, hostname: editingDomainHost.trim().toLowerCase(), status: editingDomainStatus, isPrimary: editingDomainPrimary },
@@ -1996,9 +2041,10 @@ export default function SuperAdminPage() {
                                 );
                                 setEditingDomainId(null);
                               }}
-                              className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a]"
+                              className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a] disabled:opacity-60"
                             >
-                              <Save className="h-3.5 w-3.5" /> Save
+                              {busyKey === `domain_update-${d._id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                              {busyKey === `domain_update-${d._id}` ? "Saving..." : "Save"}
                             </button>
                           </div>
                           <label className="flex items-center gap-2 text-xs text-slate-600 sm:col-span-12">
@@ -2030,12 +2076,14 @@ export default function SuperAdminPage() {
                     </div>
                     <div className="flex gap-2">
                       <button
-                        onClick={() => adminAction({ action: "verify_decision", resourceType: "licence", resourceId: l._id, status: "verified" }, "Licence reviewed.")}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-3.5 text-xs font-bold text-[#0b2c2a]"
+                        disabled={busyKey === `verify-approve-${l._id}`}
+                        onClick={() => adminAction({ action: "verify_decision", resourceType: "licence", resourceId: l._id, status: "verified" }, "Licence reviewed.", `verify-approve-${l._id}`)}
+                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-3.5 text-xs font-bold text-[#0b2c2a] disabled:opacity-60"
                       >
+                        {busyKey === `verify-approve-${l._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
                         Approve
                       </button>
-                      <Button size="sm" variant="outline" className="rounded-full text-red-600" onClick={() => adminAction({ action: "verify_decision", resourceType: "licence", resourceId: l._id, status: "rejected" }, "Licence rejected.")}>
+                      <Button size="sm" variant="outline" className="rounded-full text-red-600" loading={busyKey === `verify-reject-${l._id}`} onClick={() => adminAction({ action: "verify_decision", resourceType: "licence", resourceId: l._id, status: "rejected" }, "Licence rejected.", `verify-reject-${l._id}`)}>
                         Reject
                       </Button>
                     </div>
@@ -2055,12 +2103,14 @@ export default function SuperAdminPage() {
                     </div>
                     <div className="flex gap-2">
                       <button
-                        onClick={() => adminAction({ action: "verify_decision", resourceType: "pharmacist", resourceId: p._id, status: "verified" }, "Pharmacist reviewed.")}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-3.5 text-xs font-bold text-[#0b2c2a]"
+                        disabled={busyKey === `verify-approve-${p._id}`}
+                        onClick={() => adminAction({ action: "verify_decision", resourceType: "pharmacist", resourceId: p._id, status: "verified" }, "Pharmacist reviewed.", `verify-approve-${p._id}`)}
+                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[#e1f885] px-3.5 text-xs font-bold text-[#0b2c2a] disabled:opacity-60"
                       >
+                        {busyKey === `verify-approve-${p._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
                         Approve
                       </button>
-                      <Button size="sm" variant="outline" className="rounded-full text-red-600" onClick={() => adminAction({ action: "verify_decision", resourceType: "pharmacist", resourceId: p._id, status: "rejected" }, "Pharmacist rejected.")}>
+                      <Button size="sm" variant="outline" className="rounded-full text-red-600" loading={busyKey === `verify-reject-${p._id}`} onClick={() => adminAction({ action: "verify_decision", resourceType: "pharmacist", resourceId: p._id, status: "rejected" }, "Pharmacist rejected.", `verify-reject-${p._id}`)}>
                         Reject
                       </Button>
                     </div>
@@ -2139,10 +2189,12 @@ export default function SuperAdminPage() {
                   <p className="text-sm text-slate-600">{t.message}</p>
                   {t.status !== "resolved" && (
                     <button
+                      disabled={busyKey === `reply_ticket-${t._id}`}
                       onClick={() => adminAction({ action: "reply_ticket", ticketId: t._id, status: "resolved", adminReply: "Resolved by platform support." }, "Ticket resolved.")}
-                      className="inline-flex h-8 items-center rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a]"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#e1f885] px-4 text-xs font-bold text-[#0b2c2a] disabled:opacity-60"
                     >
-                      Mark Resolved
+                      {busyKey === `reply_ticket-${t._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {busyKey === `reply_ticket-${t._id}` ? "Resolving..." : "Mark Resolved"}
                     </button>
                   )}
                 </div>
@@ -2188,7 +2240,7 @@ export default function SuperAdminPage() {
                       notify("ok", `Super Admin created: ${newAdmin.email}`);
                       setNewAdmin({ name: "", email: "", password: "" });
                       await loadSuperAdmins();
-                    });
+                    }, "create-admin");
                   }}
                   className="grid gap-3 sm:grid-cols-4"
                 >
@@ -2223,9 +2275,11 @@ export default function SuperAdminPage() {
                   </div>
                   <button
                     type="submit"
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                    disabled={busyKey === "create-admin"}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                   >
-                    <UserPlus className="h-3.5 w-3.5" /> Create Admin
+                    {busyKey === "create-admin" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+                    {busyKey === "create-admin" ? "Creating..." : "Create Admin"}
                   </button>
                 </form>
               </div>

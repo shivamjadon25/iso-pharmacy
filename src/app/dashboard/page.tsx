@@ -30,6 +30,7 @@ import {
   Pencil,
   Save,
   Ban,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -114,14 +115,21 @@ export default function PharmacyDashboardPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
-  async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  async function withBusy<T>(
+    label: string,
+    fn: () => Promise<T>,
+    key?: string
+  ): Promise<T> {
     setBusyLabel(label);
+    setBusyKey(key || label);
     try {
       return await fn();
     } finally {
       setBusyLabel(null);
+      setBusyKey(null);
     }
   }
 
@@ -297,14 +305,22 @@ export default function PharmacyDashboardPage() {
   ]);
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    await withBusy(
+      "Signing out...",
+      async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        router.push("/login");
+        router.refresh();
+      },
+      "logout"
+    );
   }
 
   async function handleAddMedicine(e: React.FormEvent) {
     e.preventDefault();
-    await withBusy("Saving medicine...", async () => {
+    await withBusy(
+      "Saving medicine...",
+      async () => {
       const res = await fetch("/api/tenant/medicines", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -337,13 +353,16 @@ export default function PharmacyDashboardPage() {
       });
       await loadMedicines();
       await loadOverview();
-    });
+      },
+      "add-med"
+    );
   }
 
   async function handleStockAdjust(
     medicineId: string,
     nextQty: number,
-    availabilityOverride?: "in_stock" | "low_stock" | "out_of_stock" | "on_request"
+    availabilityOverride?: "in_stock" | "low_stock" | "out_of_stock" | "on_request",
+    actionKey?: string
   ) {
     await withBusy(
       availabilityOverride === "out_of_stock"
@@ -372,14 +391,17 @@ export default function PharmacyDashboardPage() {
         );
         await loadMedicines();
         await loadOverview();
-      }
+      },
+      actionKey || `stock-${medicineId}`
     );
   }
 
   async function handleSaveEditMedicine(e: React.FormEvent) {
     e.preventDefault();
     if (!editingMed) return;
-    await withBusy("Saving medicine changes...", async () => {
+    await withBusy(
+      "Saving medicine changes...",
+      async () => {
       const [medRes, stockRes] = await Promise.all([
         fetch(`/api/tenant/medicines/${editingMed.id}`, {
           method: "PATCH",
@@ -416,11 +438,15 @@ export default function PharmacyDashboardPage() {
       notify("ok", "Medicine & stock updated.");
       await loadMedicines();
       await loadOverview();
-    });
+      },
+      "edit-med"
+    );
   }
 
   async function handleDeleteMedicine(id: string) {
-    await withBusy("Deleting medicine...", async () => {
+    await withBusy(
+      "Deleting medicine...",
+      async () => {
       const res = await fetch(`/api/tenant/medicines/${id}?permanent=true`, {
         method: "DELETE",
       });
@@ -429,13 +455,17 @@ export default function PharmacyDashboardPage() {
       notify("ok", "Medicine deleted permanently.");
       await loadMedicines();
       await loadOverview();
-    });
+      },
+      `delete-med-${id}`
+    );
   }
 
   async function handleExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    await withBusy("Importing Excel medicines...", async () => {
+    await withBusy(
+      "Importing Excel medicines...",
+      async () => {
       const fd = new FormData();
       fd.append("file", file);
       const res = await fetch("/api/tenant/medicines/import", { method: "POST", body: fd });
@@ -444,11 +474,15 @@ export default function PharmacyDashboardPage() {
       notify("ok", `Imported: ${data.created} created, ${data.updated} updated.`);
       await loadMedicines();
       await loadOverview();
-    });
+      },
+      "import-excel"
+    );
   }
 
   async function handlePublishStock() {
-    await withBusy("Publishing public stock snapshot...", async () => {
+    await withBusy(
+      "Publishing public stock snapshot...",
+      async () => {
       const res = await fetch("/api/tenant/publications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -460,21 +494,29 @@ export default function PharmacyDashboardPage() {
       setPubNotes("");
       await loadPublications();
       await loadOverview();
-    });
+      },
+      "publish-stock"
+    );
   }
 
   async function handleRollback(id: string) {
-    await withBusy("Restoring snapshot...", async () => {
+    await withBusy(
+      "Restoring snapshot...",
+      async () => {
       const res = await fetch(`/api/tenant/publications/${id}/rollback`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) return notify("err", data.error || "Rollback failed");
       notify("ok", `Rolled back to new snapshot v${data.publication.version}.`);
       await loadPublications();
-    });
+      },
+      `rollback-${id}`
+    );
   }
 
   async function handleSaveBranding() {
-    await withBusy("Saving website branding...", async () => {
+    await withBusy(
+      "Saving website branding...",
+      async () => {
       const res = await fetch("/api/tenant/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -493,7 +535,9 @@ export default function PharmacyDashboardPage() {
       });
       if (!res.ok) return notify("err", "Permission denied or save failed.");
       notify("ok", "Website branding updated.");
-    });
+      },
+      "save-branding"
+    );
   }
 
   if (loading || !me) {
@@ -603,10 +647,11 @@ export default function PharmacyDashboardPage() {
 
       <button
         onClick={handleLogout}
-        className="mt-3 flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-700"
+        disabled={busyKey === "logout"}
+        className="mt-3 flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
       >
-        <LogOut className="h-4 w-4" />
-        Logout
+        {busyKey === "logout" ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+        {busyKey === "logout" ? "Logging out..." : "Logout"}
       </button>
     </div>
   );
@@ -933,8 +978,13 @@ export default function PharmacyDashboardPage() {
                     <Input type="number" step="0.01" placeholder="Public Price / MRP (₹)" value={newMed.publicPrice} onChange={(e) => setNewMed({ ...newMed, publicPrice: e.target.value })} />
                     <div className="sm:col-span-3 flex justify-end gap-2">
                       <Button type="button" variant="outline" className="rounded-full" onClick={() => setShowAddMed(false)}>Cancel</Button>
-                      <button type="submit" className="rounded-full bg-[#e1f885] px-5 py-2 text-xs font-bold text-[#0b2c2a]">
-                        Save Product
+                      <button
+                        type="submit"
+                        disabled={busyKey === "add-med"}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f885] px-5 py-2 text-xs font-bold text-[#0b2c2a] hover:brightness-95 disabled:opacity-60"
+                      >
+                        {busyKey === "add-med" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                        {busyKey === "add-med" ? "Saving..." : "Save Product"}
                       </button>
                     </div>
                   </form>
@@ -970,9 +1020,11 @@ export default function PharmacyDashboardPage() {
                       </Button>
                       <button
                         type="submit"
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-5 text-xs font-semibold text-white hover:opacity-90"
+                        disabled={busyKey === "edit-med"}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                       >
-                        <Save className="h-3.5 w-3.5" /> Save Changes
+                        {busyKey === "edit-med" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                        {busyKey === "edit-med" ? "Saving..." : "Save Changes"}
                       </button>
                     </div>
                   </form>
@@ -1002,8 +1054,9 @@ export default function PharmacyDashboardPage() {
                     )}
                     {can("medicines:import") && (
                       <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                        <Upload className="h-3.5 w-3.5" /> Import
-                        <input type="file" accept=".xlsx" className="hidden" onChange={handleExcelImport} />
+                        {busyKey === "import-excel" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                        {busyKey === "import-excel" ? "Importing..." : "Import"}
+                        <input type="file" accept=".xlsx" className="hidden" disabled={busyKey === "import-excel"} onChange={handleExcelImport} />
                       </label>
                     )}
                     {can("medicines:export") && (
@@ -1042,8 +1095,20 @@ export default function PharmacyDashboardPage() {
                               <span>{m.stock?.quantity ?? 0} Units</span>
                               {can("stock:update") && (
                                 <>
-                                  <button onClick={() => handleStockAdjust(m.id, (m.stock?.quantity ?? 0) - 1)} className="h-6 w-6 rounded-full border border-slate-200 hover:bg-slate-100">-</button>
-                                  <button onClick={() => handleStockAdjust(m.id, (m.stock?.quantity ?? 0) + 5)} className="h-6 px-2 rounded-full border border-slate-200 hover:bg-slate-100">+5</button>
+                                  <button
+                                    disabled={busyKey === `stock-dec-${m.id}`}
+                                    onClick={() => handleStockAdjust(m.id, (m.stock?.quantity ?? 0) - 1, undefined, `stock-dec-${m.id}`)}
+                                    className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-100 disabled:opacity-60"
+                                  >
+                                    {busyKey === `stock-dec-${m.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : "-"}
+                                  </button>
+                                  <button
+                                    disabled={busyKey === `stock-inc-${m.id}`}
+                                    onClick={() => handleStockAdjust(m.id, (m.stock?.quantity ?? 0) + 5, undefined, `stock-inc-${m.id}`)}
+                                    className="inline-flex h-6 items-center justify-center rounded-full border border-slate-200 px-2 hover:bg-slate-100 disabled:opacity-60"
+                                  >
+                                    {busyKey === `stock-inc-${m.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : "+5"}
+                                  </button>
                                 </>
                               )}
                             </div>
@@ -1058,11 +1123,13 @@ export default function PharmacyDashboardPage() {
                             <div className="inline-flex items-center gap-1">
                               {can("stock:update") && m.stock?.availability !== "out_of_stock" && (
                                 <button
-                                  onClick={() => handleStockAdjust(m.id, 0, "out_of_stock")}
-                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                                  disabled={busyKey === `stock-out-${m.id}`}
+                                  onClick={() => handleStockAdjust(m.id, 0, "out_of_stock", `stock-out-${m.id}`)}
+                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
                                   title="Mark out of stock immediately"
                                 >
-                                  <Ban className="h-3 w-3" /> Out
+                                  {busyKey === `stock-out-${m.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Ban className="h-3 w-3" />}
+                                  Out
                                 </button>
                               )}
                               {can("medicines:edit") && (
@@ -1141,10 +1208,12 @@ export default function PharmacyDashboardPage() {
                       className="h-10 flex-1 min-w-[220px] rounded-full border border-white/20 bg-white/10 px-4 text-xs text-white placeholder:text-emerald-100/60 focus:outline-none"
                     />
                     <button
+                      disabled={busyKey === "publish-stock"}
                       onClick={handlePublishStock}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#e1f885] px-6 text-xs font-bold text-[#0b2c2a] hover:brightness-95"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#e1f885] px-6 text-xs font-bold text-[#0b2c2a] hover:brightness-95 disabled:opacity-60"
                     >
-                      <CheckCircle2 className="h-4 w-4" /> Publish Stock Now
+                      {busyKey === "publish-stock" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                      {busyKey === "publish-stock" ? "Publishing..." : "Publish Stock Now"}
                     </button>
                   </div>
                 </div>
@@ -1174,8 +1243,13 @@ export default function PharmacyDashboardPage() {
                           <td className="px-4 py-3"><StockPill status={pub.status} /></td>
                           <td className="px-4 py-3 text-right">
                             {pub.status !== "active" && can("publication:rollback") && (
-                              <button onClick={() => handleRollback(pub.id)} className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 px-3 text-[11px] font-semibold hover:bg-slate-50">
-                                <RotateCcw className="h-3 w-3" /> Restore
+                              <button
+                                disabled={busyKey === `rollback-${pub.id}`}
+                                onClick={() => handleRollback(pub.id)}
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 px-3 text-[11px] font-semibold hover:bg-slate-50 disabled:opacity-60"
+                              >
+                                {busyKey === `rollback-${pub.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
+                                {busyKey === `rollback-${pub.id}` ? "Restoring..." : "Restore"}
                               </button>
                             )}
                           </td>
@@ -1229,12 +1303,15 @@ export default function PharmacyDashboardPage() {
                           const d = await res.json().catch(() => ({}));
                           notify("err", d.error || "Could not add domain.");
                         }
-                      });
+                      }, "add-domain");
                     }}
                     className="flex gap-2"
                   >
                     <Input placeholder="mypharmacy.in" value={newDomain} onChange={(e) => setNewDomain(e.target.value)} />
-                    <button type="submit" className="rounded-full bg-[#e1f885] px-5 text-xs font-bold text-[#0b2c2a]">Add</button>
+                    <button type="submit" disabled={busyKey === "add-domain"} className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f885] px-5 text-xs font-bold text-[#0b2c2a] disabled:opacity-60">
+                      {busyKey === "add-domain" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {busyKey === "add-domain" ? "Adding..." : "Add"}
+                    </button>
                   </form>
                 </div>
               )}
@@ -1288,7 +1365,14 @@ export default function PharmacyDashboardPage() {
                   ))}
                 </div>
               )}
-              <button onClick={handleSaveBranding} className="rounded-full bg-[#e1f885] px-6 py-2.5 text-xs font-bold text-[#0b2c2a]">Save Branding</button>
+              <button
+                onClick={handleSaveBranding}
+                disabled={busyKey === "save-branding"}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f885] px-6 py-2.5 text-xs font-bold text-[#0b2c2a] hover:brightness-95 disabled:opacity-60"
+              >
+                {busyKey === "save-branding" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {busyKey === "save-branding" ? "Saving..." : "Save Branding"}
+              </button>
             </div>
           )}
 
@@ -1304,10 +1388,13 @@ export default function PharmacyDashboardPage() {
                   </div>
                 ))}
                 {can("licence:manage") && (
-                  <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting licence...", async () => { const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "licence", ...newLic }) }); if (r.ok) { notify("ok", "Licence submitted."); setNewLic({ licenceNumber: "", licenceType: "Form 20 / 21 Retail", holderName: "" }); await loadCompliance(); } else { notify("err", "Failed to submit licence."); } }); }} className="space-y-2 border-t pt-3">
+                  <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting licence...", async () => { const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "licence", ...newLic }) }); if (r.ok) { notify("ok", "Licence submitted."); setNewLic({ licenceNumber: "", licenceType: "Form 20 / 21 Retail", holderName: "" }); await loadCompliance(); } else { notify("err", "Failed to submit licence."); } }, "add-licence"); }} className="space-y-2 border-t pt-3">
                     <Input required placeholder="Licence Number" value={newLic.licenceNumber} onChange={(e) => setNewLic({ ...newLic, licenceNumber: e.target.value })} />
                     <Input required placeholder="Holder Name" value={newLic.holderName} onChange={(e) => setNewLic({ ...newLic, holderName: e.target.value })} />
-                    <button type="submit" className="rounded-full bg-[#e1f885] px-4 py-2 text-xs font-bold text-[#0b2c2a]">Add Licence</button>
+                    <button type="submit" disabled={busyKey === "add-licence"} className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f885] px-4 py-2 text-xs font-bold text-[#0b2c2a] disabled:opacity-60">
+                      {busyKey === "add-licence" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {busyKey === "add-licence" ? "Submitting..." : "Add Licence"}
+                    </button>
                   </form>
                 )}
               </div>
@@ -1320,11 +1407,14 @@ export default function PharmacyDashboardPage() {
                   </div>
                 ))}
                 {can("pharmacist:manage") && (
-                  <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting pharmacist...", async () => { const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "pharmacist", ...newPharm }) }); if (r.ok) { notify("ok", "Pharmacist submitted."); setNewPharm({ fullName: "", registrationNumber: "", pharmacyCouncil: "Uttar Pradesh Pharmacy Council", publicDisplayConsent: false }); await loadCompliance(); } else { notify("err", "Failed to submit pharmacist."); } }); }} className="space-y-2 border-t pt-3">
+                  <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting pharmacist...", async () => { const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "pharmacist", ...newPharm }) }); if (r.ok) { notify("ok", "Pharmacist submitted."); setNewPharm({ fullName: "", registrationNumber: "", pharmacyCouncil: "Uttar Pradesh Pharmacy Council", publicDisplayConsent: false }); await loadCompliance(); } else { notify("err", "Failed to submit pharmacist."); } }, "add-pharmacist"); }} className="space-y-2 border-t pt-3">
                     <Input required placeholder="Pharmacist Name" value={newPharm.fullName} onChange={(e) => setNewPharm({ ...newPharm, fullName: e.target.value })} />
                     <Input required placeholder="Registration Number" value={newPharm.registrationNumber} onChange={(e) => setNewPharm({ ...newPharm, registrationNumber: e.target.value })} />
                     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={newPharm.publicDisplayConsent} onChange={(e) => setNewPharm({ ...newPharm, publicDisplayConsent: e.target.checked })} /> DPDP Consent Granted</label>
-                    <button type="submit" className="rounded-full bg-[#e1f885] px-4 py-2 text-xs font-bold text-[#0b2c2a]">Add Pharmacist</button>
+                    <button type="submit" disabled={busyKey === "add-pharmacist"} className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f885] px-4 py-2 text-xs font-bold text-[#0b2c2a] disabled:opacity-60">
+                      {busyKey === "add-pharmacist" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {busyKey === "add-pharmacist" ? "Submitting..." : "Add Pharmacist"}
+                    </button>
                   </form>
                 )}
               </div>
@@ -1335,11 +1425,14 @@ export default function PharmacyDashboardPage() {
           {tab === "staff" && can("staff:view") && (
             <div className="space-y-4">
               {can("staff:manage") && (
-                <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Adding staff member...", async () => { const r = await fetch("/api/tenant/staff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStaff) }); if (r.ok) { notify("ok", "Staff added."); setNewStaff({ name: "", email: "", password: "", role: "pharmacy_staff" }); await loadStaff(); } else { notify("err", "Could not add staff."); } }); }} className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs grid gap-3 sm:grid-cols-4">
+                <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Adding staff member...", async () => { const r = await fetch("/api/tenant/staff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStaff) }); if (r.ok) { notify("ok", "Staff added."); setNewStaff({ name: "", email: "", password: "", role: "pharmacy_staff" }); await loadStaff(); } else { notify("err", "Could not add staff."); } }, "add-staff"); }} className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs grid gap-3 sm:grid-cols-4">
                   <Input required placeholder="Name" value={newStaff.name} onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })} />
                   <Input required type="email" placeholder="Email" value={newStaff.email} onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })} />
                   <Input required type="password" minLength={10} placeholder="Password (10+)" value={newStaff.password} onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })} />
-                  <button type="submit" className="rounded-full bg-[#e1f885] text-xs font-bold text-[#0b2c2a]">Add Staff</button>
+                  <button type="submit" disabled={busyKey === "add-staff"} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#e1f885] text-xs font-bold text-[#0b2c2a] disabled:opacity-60">
+                    {busyKey === "add-staff" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {busyKey === "add-staff" ? "Adding..." : "Add Staff"}
+                  </button>
                 </form>
               )}
               <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-2">
@@ -1366,10 +1459,13 @@ export default function PharmacyDashboardPage() {
 
               <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4">
                 <h2 className="text-sm font-bold">Contact Support</h2>
-                <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting support ticket...", async () => { const r = await fetch("/api/tenant/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newTicket) }); if (r.ok) { notify("ok", "Ticket submitted."); setNewTicket({ subject: "", message: "" }); await loadSupportBilling(); } else { notify("err", "Could not submit ticket."); } }); }} className="space-y-3">
+                <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting support ticket...", async () => { const r = await fetch("/api/tenant/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newTicket) }); if (r.ok) { notify("ok", "Ticket submitted."); setNewTicket({ subject: "", message: "" }); await loadSupportBilling(); } else { notify("err", "Could not submit ticket."); } }, "submit-ticket"); }} className="space-y-3">
                   <Input required placeholder="Subject" value={newTicket.subject} onChange={(e) => setNewTicket({ ...newTicket, subject: e.target.value })} />
                   <Textarea required placeholder="Describe your request..." value={newTicket.message} onChange={(e) => setNewTicket({ ...newTicket, message: e.target.value })} />
-                  <button type="submit" className="rounded-full bg-[#e1f885] px-5 py-2 text-xs font-bold text-[#0b2c2a]">Submit Ticket</button>
+                  <button type="submit" disabled={busyKey === "submit-ticket"} className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f885] px-5 py-2 text-xs font-bold text-[#0b2c2a] disabled:opacity-60">
+                    {busyKey === "submit-ticket" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {busyKey === "submit-ticket" ? "Submitting..." : "Submit Ticket"}
+                  </button>
                 </form>
                 <div className="space-y-2 border-t pt-4">
                   {tickets.map((t) => (
