@@ -124,19 +124,18 @@ export function PublicCatalogue({
               Published Medicine Catalogue
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Showing the latest formally published stock snapshot, not live counter inventory.
+              Availability shown below is last updated as of the date listed. Please call to confirm live counter stock.
             </p>
           </div>
           {data.publication ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm">
               <Clock className="h-3.5 w-3.5 text-slate-500" />
               <span>
-                Last published:{" "}
+                Last updated:{" "}
                 <strong className="font-semibold" suppressHydrationWarning>
                   {formatDateTime(data.publication.publishedAt)}
                 </strong>
               </span>
-              <Badge variant="outline">Snapshot v{data.publication.version}</Badge>
             </div>
           ) : (
             <Badge variant="warning">No stock published yet</Badge>
@@ -149,7 +148,7 @@ export function PublicCatalogue({
             <div>
               <p className="font-medium">Outdated Stock Notice</p>
               <p className="text-amber-800">
-                This snapshot has not been refreshed recently. Please call or WhatsApp the pharmacy to confirm current counter availability before visiting.
+                This medicine list has not been updated recently. Please call or WhatsApp the pharmacy to confirm current counter availability before visiting.
               </p>
             </div>
           </div>
@@ -203,7 +202,7 @@ export function PublicCatalogue({
             <Package className="mx-auto h-10 w-10 text-slate-300" />
             <h3 className="mt-3 text-base font-semibold text-slate-800">
               {data.publication
-                ? "No matching medicines in this snapshot"
+                ? "No matching medicines found"
                 : "Medicine catalogue awaiting first publication"}
             </h3>
             <p className="mt-1 text-sm text-slate-500">

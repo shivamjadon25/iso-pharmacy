@@ -5,16 +5,32 @@ import { requireSuperAdmin } from "@/lib/tenant/context";
 import { brandingSettingsSchema } from "@/lib/validators";
 import { ADMIN_GRANTABLE_OWNER_FEATURES, PERMISSIONS } from "@/lib/constants";
 import { hashPassword } from "@/lib/security/password";
+import { removeDomainFromVercel } from "@/lib/vercel-domains";
 import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http";
 import { recordAuditLog } from "@/lib/audit";
 import {
+  ComplianceCheck,
   Domain,
+  InternalStockRecord,
+  Invoice,
   Licence,
+  Medicine,
+  MedicineCategory,
+  Notification,
+  OnboardingInquiry,
+  Payment,
   Pharmacist,
   PharmacyDetails,
+  Session,
+  StockMovement,
+  StockPublication,
+  StockPublicationItem,
+  Subscription,
+  SupportTicket,
   Tenant,
   TenantSettings,
   TenantUser,
+  UploadedFile,
   User,
 } from "@/models";
 
@@ -296,6 +312,98 @@ export async function POST(
       },
       { status: 201 }
     );
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+/**
+ * Permanently cascade-deletes a pharmacy tenant and ALL related records
+ * (domains on Vercel, settings, details, licences, pharmacists, uploaded files,
+ * medicines, stock, publications, billing, notifications, tickets, memberships).
+ * Super Admin only.
+ */
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ tenantId: string }> }
+) {
+  try {
+    verifySameOrigin(req);
+    const ctx = await requireSuperAdmin(req);
+    const { tenantId } = await context.params;
+    if (!isValidObjectId(tenantId)) {
+      throw new ApiError(400, "Invalid tenant ID", "INVALID_ID");
+    }
+
+    await connectDB();
+    const tid = toObjectId(tenantId);
+    const tenant = await Tenant.findById(tid).select("_id name slug").lean();
+    if (!tenant) {
+      throw new ApiError(404, "Pharmacy not found", "NOT_FOUND");
+    }
+
+    // 1. Remove domains from Vercel before deleting DB records
+    const domains = await Domain.find({ tenantId: tid }).select("hostname").lean();
+    await Promise.all(domains.map((d) => removeDomainFromVercel(d.hostname)));
+
+    // 2. Collect member userIds so we can clean up orphaned non-admin users
+    const memberships = await TenantUser.find({ tenantId: tid }).select("userId").lean();
+    const candidateUserIds = memberships.map((m) => m.userId);
+
+    // 3. Cascade delete all tenant-scoped collections
+    await Promise.all([
+      Domain.deleteMany({ tenantId: tid }),
+      TenantSettings.deleteMany({ tenantId: tid }),
+      PharmacyDetails.deleteMany({ tenantId: tid }),
+      Licence.deleteMany({ tenantId: tid }),
+      Pharmacist.deleteMany({ tenantId: tid }),
+      UploadedFile.deleteMany({ tenantId: tid }),
+      MedicineCategory.deleteMany({ tenantId: tid }),
+      Medicine.deleteMany({ tenantId: tid }),
+      InternalStockRecord.deleteMany({ tenantId: tid }),
+      StockMovement.deleteMany({ tenantId: tid }),
+      StockPublication.deleteMany({ tenantId: tid }),
+      StockPublicationItem.deleteMany({ tenantId: tid }),
+      Subscription.deleteMany({ tenantId: tid }),
+      Payment.deleteMany({ tenantId: tid }),
+      Invoice.deleteMany({ tenantId: tid }),
+      Notification.deleteMany({ tenantId: tid }),
+      SupportTicket.deleteMany({ tenantId: tid }),
+      ComplianceCheck.deleteMany({ tenantId: tid }),
+      TenantUser.deleteMany({ tenantId: tid }),
+      Session.updateMany({ activeTenantId: tid }, { $set: { activeTenantId: null } }),
+      OnboardingInquiry.updateMany({ tenantId: tid }, { $set: { tenantId: null } }),
+    ]);
+
+    // 4. Delete tenant record itself
+    await Tenant.deleteOne({ _id: tid });
+
+    // 5. Remove orphaned non-super-admin users who belong to zero other pharmacies
+    for (const uid of candidateUserIds) {
+      const remaining = await TenantUser.countDocuments({ userId: uid });
+      if (remaining === 0) {
+        const deletedUser = await User.findOneAndDelete({
+          _id: uid,
+          isSuperAdmin: false,
+        }).lean();
+        if (deletedUser) {
+          await Session.deleteMany({ userId: uid });
+        }
+      }
+    }
+
+    await recordAuditLog({
+      tenantId: null,
+      userId: ctx.userId,
+      userEmail: ctx.email,
+      action: "admin.tenant_delete_permanent",
+      resource: "tenants",
+      resourceId: tenantId,
+      before: { name: tenant.name, slug: tenant.slug },
+      severity: "security",
+    });
+
+    return NextResponse.json({ ok: true, deletedSlug: tenant.slug });
   } catch (err) {
     return handleApiError(err);
   }

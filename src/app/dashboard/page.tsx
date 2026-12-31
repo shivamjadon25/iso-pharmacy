@@ -27,6 +27,9 @@ import {
   Menu,
   X,
   Package,
+  Pencil,
+  Save,
+  Ban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,6 +129,20 @@ export default function PharmacyDashboardPage() {
   const [medicines, setMedicines] = useState<any[]>([]);
   const [medSearch, setMedSearch] = useState("");
   const [showAddMed, setShowAddMed] = useState(false);
+  const [deleteMedTarget, setDeleteMedTarget] = useState<{ id: string; name: string; sku: string } | null>(null);
+  const [editingMed, setEditingMed] = useState<{
+    id: string;
+    name: string;
+    sku: string;
+    genericName: string;
+    brandName: string;
+    manufacturer: string;
+    strength: string;
+    category: string;
+    publicPrice: string;
+    internalPurchasePrice: string;
+    quantity: number;
+  } | null>(null);
   const [newMed, setNewMed] = useState({
     name: "",
     sku: "",
@@ -287,75 +304,147 @@ export default function PharmacyDashboardPage() {
 
   async function handleAddMedicine(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/tenant/medicines", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...newMed,
-        quantity: Number(newMed.quantity) || 0,
-        publicPrice: newMed.publicPrice ? Number(newMed.publicPrice) : null,
-        internalPurchasePrice: newMed.internalPurchasePrice
-          ? Number(newMed.internalPurchasePrice)
-          : null,
-      }),
+    await withBusy("Saving medicine...", async () => {
+      const res = await fetch("/api/tenant/medicines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...newMed,
+          quantity: Number(newMed.quantity) || 0,
+          publicPrice: newMed.publicPrice ? Number(newMed.publicPrice) : null,
+          internalPurchasePrice: newMed.internalPurchasePrice
+            ? Number(newMed.internalPurchasePrice)
+            : null,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return notify("err", d.error || "Failed to add medicine");
+      notify("ok", "Medicine added to internal stock.");
+      setShowAddMed(false);
+      setNewMed({
+        name: "",
+        sku: "",
+        genericName: "",
+        brandName: "",
+        manufacturer: "",
+        strength: "",
+        dosageForm: "Tablet",
+        packSize: "",
+        category: "General",
+        quantity: 20,
+        publicPrice: "",
+        internalPurchasePrice: "",
+      });
+      await loadMedicines();
+      await loadOverview();
     });
-    const d = await res.json();
-    if (!res.ok) return notify("err", d.error || "Failed to add medicine");
-    notify("ok", "Medicine added to internal stock.");
-    setShowAddMed(false);
-    setNewMed({
-      name: "",
-      sku: "",
-      genericName: "",
-      brandName: "",
-      manufacturer: "",
-      strength: "",
-      dosageForm: "Tablet",
-      packSize: "",
-      category: "General",
-      quantity: 20,
-      publicPrice: "",
-      internalPurchasePrice: "",
-    });
-    loadMedicines();
-    loadOverview();
   }
 
-  async function handleStockAdjust(medicineId: string, nextQty: number) {
-    const res = await fetch(`/api/tenant/stock/${medicineId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        quantity: Math.max(0, nextQty),
-        movementType: "adjustment",
-        reason: "Dashboard inline update",
-      }),
-    });
-    if (!res.ok) return notify("err", "Stock update failed");
-    notify("ok", "Internal stock updated (not yet published).");
-    loadMedicines();
-    loadOverview();
+  async function handleStockAdjust(
+    medicineId: string,
+    nextQty: number,
+    availabilityOverride?: "in_stock" | "low_stock" | "out_of_stock" | "on_request"
+  ) {
+    await withBusy(
+      availabilityOverride === "out_of_stock"
+        ? "Marking out of stock..."
+        : "Updating stock...",
+      async () => {
+        const res = await fetch(`/api/tenant/stock/${medicineId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            quantity: Math.max(0, nextQty),
+            ...(availabilityOverride ? { availabilityOverride } : {}),
+            movementType: "adjustment",
+            reason:
+              availabilityOverride === "out_of_stock"
+                ? "Marked out of stock"
+                : "Dashboard inline update",
+          }),
+        });
+        if (!res.ok) return notify("err", "Stock update failed");
+        notify(
+          "ok",
+          availabilityOverride === "out_of_stock"
+            ? "Marked out of stock (remember to Publish to update live site)."
+            : "Internal stock updated (not yet published)."
+        );
+        await loadMedicines();
+        await loadOverview();
+      }
+    );
   }
 
-  async function handleArchiveMedicine(id: string) {
-    const res = await fetch(`/api/tenant/medicines/${id}`, { method: "DELETE" });
-    if (!res.ok) return notify("err", "Could not archive medicine");
-    notify("ok", "Medicine archived.");
-    loadMedicines();
-    loadOverview();
+  async function handleSaveEditMedicine(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingMed) return;
+    await withBusy("Saving medicine changes...", async () => {
+      const [medRes, stockRes] = await Promise.all([
+        fetch(`/api/tenant/medicines/${editingMed.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: editingMed.name,
+            sku: editingMed.sku,
+            genericName: editingMed.genericName,
+            brandName: editingMed.brandName,
+            manufacturer: editingMed.manufacturer,
+            strength: editingMed.strength,
+            category: editingMed.category,
+            publicPrice: editingMed.publicPrice !== "" ? Number(editingMed.publicPrice) : null,
+            internalPurchasePrice:
+              editingMed.internalPurchasePrice !== ""
+                ? Number(editingMed.internalPurchasePrice)
+                : null,
+          }),
+        }),
+        fetch(`/api/tenant/stock/${editingMed.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            quantity: Math.max(0, Number(editingMed.quantity) || 0),
+            movementType: "adjustment",
+            reason: "Medicine edited in dashboard",
+          }),
+        }),
+      ]);
+      if (!medRes.ok || !stockRes.ok) {
+        return notify("err", "Could not save medicine changes.");
+      }
+      setEditingMed(null);
+      notify("ok", "Medicine & stock updated.");
+      await loadMedicines();
+      await loadOverview();
+    });
+  }
+
+  async function handleDeleteMedicine(id: string) {
+    await withBusy("Deleting medicine...", async () => {
+      const res = await fetch(`/api/tenant/medicines/${id}?permanent=true`, {
+        method: "DELETE",
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return notify("err", d.error || "Could not delete medicine");
+      notify("ok", "Medicine deleted permanently.");
+      await loadMedicines();
+      await loadOverview();
+    });
   }
 
   async function handleExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch("/api/tenant/medicines/import", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) return notify("err", data.error || "Excel import failed");
-    notify("ok", `Imported: ${data.created} created, ${data.updated} updated.`);
-    loadMedicines();
-    loadOverview();
+    await withBusy("Importing Excel medicines...", async () => {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/tenant/medicines/import", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify("err", data.error || "Excel import failed");
+      notify("ok", `Imported: ${data.created} created, ${data.updated} updated.`);
+      await loadMedicines();
+      await loadOverview();
+    });
   }
 
   async function handlePublishStock() {
@@ -385,24 +474,26 @@ export default function PharmacyDashboardPage() {
   }
 
   async function handleSaveBranding() {
-    const res = await fetch("/api/tenant/settings", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        templateKey: settings.templateKey,
-        websiteTitle: settings.websiteTitle,
-        heroHeadline: settings.heroHeadline,
-        heroSubheadline: settings.heroSubheadline,
-        aboutContent: settings.aboutContent,
-        primaryColor: settings.primaryColor,
-        secondaryColor: settings.secondaryColor,
-        showMedicinePrices: settings.showMedicinePrices,
-        showStockAvailability: settings.showStockAvailability,
-        hospitalVisiblePriceFields: settings.hospitalVisiblePriceFields,
-      }),
+    await withBusy("Saving website branding...", async () => {
+      const res = await fetch("/api/tenant/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          templateKey: settings.templateKey,
+          websiteTitle: settings.websiteTitle,
+          heroHeadline: settings.heroHeadline,
+          heroSubheadline: settings.heroSubheadline,
+          aboutContent: settings.aboutContent,
+          primaryColor: settings.primaryColor,
+          secondaryColor: settings.secondaryColor,
+          showMedicinePrices: settings.showMedicinePrices,
+          showStockAvailability: settings.showStockAvailability,
+          hospitalVisiblePriceFields: settings.hospitalVisiblePriceFields,
+        }),
+      });
+      if (!res.ok) return notify("err", "Permission denied or save failed.");
+      notify("ok", "Website branding updated.");
     });
-    if (!res.ok) return notify("err", "Permission denied or save failed.");
-    notify("ok", "Website branding updated.");
   }
 
   if (loading || !me) {
@@ -531,6 +622,52 @@ export default function PharmacyDashboardPage() {
     <div className="flex min-h-screen bg-[#f4fbf9] text-slate-900 p-0 lg:p-4 lg:gap-5">
       <IsomorphicEyesOverlay open={Boolean(busyLabel)} label={busyLabel || "Working..."} />
       <BottomToast toast={toast} onClose={() => setToast(null)} />
+
+      {/* Delete Medicine Confirmation Modal */}
+      {deleteMedTarget && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-red-200 bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-100 text-red-600">
+                <Trash2 className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Delete medicine?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Permanently remove <strong>{deleteMedTarget.name}</strong> ({deleteMedTarget.sku}) and its internal stock records? Published snapshots remain unchanged until you publish again.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => setDeleteMedTarget(null)}
+              >
+                Cancel
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = deleteMedTarget.id;
+                  setDeleteMedTarget(null);
+                  handleDeleteMedicine(id);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-red-600 px-5 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <aside className="hidden w-64 shrink-0 lg:block lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]">
         {renderSidebar()}
       </aside>
@@ -804,6 +941,44 @@ export default function PharmacyDashboardPage() {
                 </div>
               )}
 
+              {editingMed && (
+                <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-[#073431]">
+                      Edit Medicine: {editingMed.name}
+                    </h2>
+                    <button
+                      onClick={() => setEditingMed(null)}
+                      className="text-slate-400 hover:text-slate-700"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <form onSubmit={handleSaveEditMedicine} className="grid gap-3 sm:grid-cols-3">
+                    <Input required placeholder="Medicine Name *" value={editingMed.name} onChange={(e) => setEditingMed({ ...editingMed, name: e.target.value })} />
+                    <Input required placeholder="SKU *" value={editingMed.sku} onChange={(e) => setEditingMed({ ...editingMed, sku: e.target.value.toUpperCase() })} />
+                    <Input placeholder="Generic / Salt" value={editingMed.genericName} onChange={(e) => setEditingMed({ ...editingMed, genericName: e.target.value })} />
+                    <Input placeholder="Brand Name" value={editingMed.brandName} onChange={(e) => setEditingMed({ ...editingMed, brandName: e.target.value })} />
+                    <Input placeholder="Manufacturer" value={editingMed.manufacturer} onChange={(e) => setEditingMed({ ...editingMed, manufacturer: e.target.value })} />
+                    <Input placeholder="Strength" value={editingMed.strength} onChange={(e) => setEditingMed({ ...editingMed, strength: e.target.value })} />
+                    <Input placeholder="Category" value={editingMed.category} onChange={(e) => setEditingMed({ ...editingMed, category: e.target.value })} />
+                    <Input type="number" min={0} placeholder="Quantity" value={editingMed.quantity} onChange={(e) => setEditingMed({ ...editingMed, quantity: Number(e.target.value) })} />
+                    <Input type="number" step="0.01" placeholder="Public Price / MRP (₹)" value={editingMed.publicPrice} onChange={(e) => setEditingMed({ ...editingMed, publicPrice: e.target.value })} />
+                    <div className="sm:col-span-3 flex flex-wrap justify-end gap-2">
+                      <Button type="button" variant="outline" className="rounded-full" onClick={() => setEditingMed(null)}>
+                        Cancel
+                      </Button>
+                      <button
+                        type="submit"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-5 text-xs font-semibold text-white hover:opacity-90"
+                      >
+                        <Save className="h-3.5 w-3.5" /> Save Changes
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
               <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="relative w-full max-w-xs">
@@ -879,12 +1054,55 @@ export default function PharmacyDashboardPage() {
                           <td className="px-4 py-3.5">
                             <StockPill status={m.stock?.availability || "out_of_stock"} />
                           </td>
-                          <td className="px-4 py-3.5 text-right">
-                            {can("medicines:delete") && (
-                              <button onClick={() => handleArchiveMedicine(m.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Archive">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              {can("stock:update") && m.stock?.availability !== "out_of_stock" && (
+                                <button
+                                  onClick={() => handleStockAdjust(m.id, 0, "out_of_stock")}
+                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                                  title="Mark out of stock immediately"
+                                >
+                                  <Ban className="h-3 w-3" /> Out
+                                </button>
+                              )}
+                              {can("medicines:edit") && (
+                                <button
+                                  onClick={() =>
+                                    setEditingMed({
+                                      id: m.id,
+                                      name: m.name || "",
+                                      sku: m.sku || "",
+                                      genericName: m.genericName || "",
+                                      brandName: m.brandName || "",
+                                      manufacturer: m.manufacturer || "",
+                                      strength: m.strength || "",
+                                      category: m.category || "General",
+                                      publicPrice: m.publicPrice != null ? String(m.publicPrice) : "",
+                                      internalPurchasePrice:
+                                        m.internalPurchasePrice != null
+                                          ? String(m.internalPurchasePrice)
+                                          : "",
+                                      quantity: m.stock?.quantity ?? 0,
+                                    })
+                                  }
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-[#073431]"
+                                  aria-label="Edit medicine"
+                                  title="Edit medicine"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              {can("medicines:delete") && (
+                                <button
+                                  onClick={() => setDeleteMedTarget({ id: m.id, name: m.name, sku: m.sku })}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                  aria-label="Delete medicine"
+                                  title="Delete medicine permanently"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -997,16 +1215,21 @@ export default function PharmacyDashboardPage() {
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      const res = await fetch("/api/tenant/domains", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ hostname: newDomain }),
+                      await withBusy("Adding domain...", async () => {
+                        const res = await fetch("/api/tenant/domains", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ hostname: newDomain }),
+                        });
+                        if (res.ok) {
+                          notify("ok", "Domain submitted.");
+                          setNewDomain("");
+                          await loadDomains();
+                        } else {
+                          const d = await res.json().catch(() => ({}));
+                          notify("err", d.error || "Could not add domain.");
+                        }
                       });
-                      if (res.ok) {
-                        notify("ok", "Domain submitted.");
-                        setNewDomain("");
-                        loadDomains();
-                      }
                     }}
                     className="flex gap-2"
                   >
@@ -1081,7 +1304,7 @@ export default function PharmacyDashboardPage() {
                   </div>
                 ))}
                 {can("licence:manage") && (
-                  <form onSubmit={async (e) => { e.preventDefault(); const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "licence", ...newLic }) }); if (r.ok) { notify("ok", "Licence submitted."); setNewLic({ licenceNumber: "", licenceType: "Form 20 / 21 Retail", holderName: "" }); loadCompliance(); } }} className="space-y-2 border-t pt-3">
+                  <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting licence...", async () => { const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "licence", ...newLic }) }); if (r.ok) { notify("ok", "Licence submitted."); setNewLic({ licenceNumber: "", licenceType: "Form 20 / 21 Retail", holderName: "" }); await loadCompliance(); } else { notify("err", "Failed to submit licence."); } }); }} className="space-y-2 border-t pt-3">
                     <Input required placeholder="Licence Number" value={newLic.licenceNumber} onChange={(e) => setNewLic({ ...newLic, licenceNumber: e.target.value })} />
                     <Input required placeholder="Holder Name" value={newLic.holderName} onChange={(e) => setNewLic({ ...newLic, holderName: e.target.value })} />
                     <button type="submit" className="rounded-full bg-[#e1f885] px-4 py-2 text-xs font-bold text-[#0b2c2a]">Add Licence</button>
@@ -1097,7 +1320,7 @@ export default function PharmacyDashboardPage() {
                   </div>
                 ))}
                 {can("pharmacist:manage") && (
-                  <form onSubmit={async (e) => { e.preventDefault(); const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "pharmacist", ...newPharm }) }); if (r.ok) { notify("ok", "Pharmacist submitted."); setNewPharm({ fullName: "", registrationNumber: "", pharmacyCouncil: "Uttar Pradesh Pharmacy Council", publicDisplayConsent: false }); loadCompliance(); } }} className="space-y-2 border-t pt-3">
+                  <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting pharmacist...", async () => { const r = await fetch("/api/tenant/compliance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "pharmacist", ...newPharm }) }); if (r.ok) { notify("ok", "Pharmacist submitted."); setNewPharm({ fullName: "", registrationNumber: "", pharmacyCouncil: "Uttar Pradesh Pharmacy Council", publicDisplayConsent: false }); await loadCompliance(); } else { notify("err", "Failed to submit pharmacist."); } }); }} className="space-y-2 border-t pt-3">
                     <Input required placeholder="Pharmacist Name" value={newPharm.fullName} onChange={(e) => setNewPharm({ ...newPharm, fullName: e.target.value })} />
                     <Input required placeholder="Registration Number" value={newPharm.registrationNumber} onChange={(e) => setNewPharm({ ...newPharm, registrationNumber: e.target.value })} />
                     <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={newPharm.publicDisplayConsent} onChange={(e) => setNewPharm({ ...newPharm, publicDisplayConsent: e.target.checked })} /> DPDP Consent Granted</label>
@@ -1112,7 +1335,7 @@ export default function PharmacyDashboardPage() {
           {tab === "staff" && can("staff:view") && (
             <div className="space-y-4">
               {can("staff:manage") && (
-                <form onSubmit={async (e) => { e.preventDefault(); const r = await fetch("/api/tenant/staff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStaff) }); if (r.ok) { notify("ok", "Staff added."); setNewStaff({ name: "", email: "", password: "", role: "pharmacy_staff" }); loadStaff(); } }} className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs grid gap-3 sm:grid-cols-4">
+                <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Adding staff member...", async () => { const r = await fetch("/api/tenant/staff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStaff) }); if (r.ok) { notify("ok", "Staff added."); setNewStaff({ name: "", email: "", password: "", role: "pharmacy_staff" }); await loadStaff(); } else { notify("err", "Could not add staff."); } }); }} className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs grid gap-3 sm:grid-cols-4">
                   <Input required placeholder="Name" value={newStaff.name} onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })} />
                   <Input required type="email" placeholder="Email" value={newStaff.email} onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })} />
                   <Input required type="password" minLength={10} placeholder="Password (10+)" value={newStaff.password} onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })} />
@@ -1140,9 +1363,10 @@ export default function PharmacyDashboardPage() {
                   <div className="text-xs text-emerald-100/70">Status: {billing.subscription.status} • Renewal: {formatDateTime(billing.subscription.currentPeriodEnd)}</div>
                 </div>
               )}
+
               <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4">
                 <h2 className="text-sm font-bold">Contact Support</h2>
-                <form onSubmit={async (e) => { e.preventDefault(); const r = await fetch("/api/tenant/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newTicket) }); if (r.ok) { notify("ok", "Ticket submitted."); setNewTicket({ subject: "", message: "" }); loadSupportBilling(); } }} className="space-y-3">
+                <form onSubmit={async (e) => { e.preventDefault(); await withBusy("Submitting support ticket...", async () => { const r = await fetch("/api/tenant/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newTicket) }); if (r.ok) { notify("ok", "Ticket submitted."); setNewTicket({ subject: "", message: "" }); await loadSupportBilling(); } else { notify("err", "Could not submit ticket."); } }); }} className="space-y-3">
                   <Input required placeholder="Subject" value={newTicket.subject} onChange={(e) => setNewTicket({ ...newTicket, subject: e.target.value })} />
                   <Textarea required placeholder="Describe your request..." value={newTicket.message} onChange={(e) => setNewTicket({ ...newTicket, message: e.target.value })} />
                   <button type="submit" className="rounded-full bg-[#e1f885] px-5 py-2 text-xs font-bold text-[#0b2c2a]">Submit Ticket</button>

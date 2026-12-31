@@ -4,7 +4,7 @@ import { requireTenantContext, scopedFilter } from "@/lib/tenant/context";
 import { medicineUpdateSchema } from "@/lib/validators";
 import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http";
 import { recordAuditLog } from "@/lib/audit";
-import { InternalStockRecord, Medicine } from "@/models";
+import { InternalStockRecord, Medicine, StockMovement } from "@/models";
 
 export async function GET(
   req: NextRequest,
@@ -102,7 +102,40 @@ export async function DELETE(
       throw new ApiError(400, "Invalid medicine ID", "INVALID_ID");
     }
 
+    const permanent = req.nextUrl.searchParams.get("permanent") === "true";
     await connectDB();
+
+    if (permanent) {
+      const deleted = await Medicine.findOneAndDelete(
+        scopedFilter(ctx.activeTenantId, { _id: toObjectId(id) })
+      ).lean();
+      if (!deleted) {
+        throw new ApiError(404, "Medicine not found", "NOT_FOUND");
+      }
+
+      await Promise.all([
+        InternalStockRecord.deleteMany(
+          scopedFilter(ctx.activeTenantId, { medicineId: toObjectId(id) })
+        ),
+        StockMovement.deleteMany(
+          scopedFilter(ctx.activeTenantId, { medicineId: toObjectId(id) })
+        ),
+      ]);
+
+      await recordAuditLog({
+        tenantId: ctx.activeTenantId,
+        userId: ctx.userId,
+        userEmail: ctx.email,
+        action: "medicine.delete_permanent",
+        resource: "medicines",
+        resourceId: id,
+        before: { name: deleted.name, sku: deleted.sku },
+        severity: "warning",
+      });
+
+      return NextResponse.json({ ok: true, id, permanent: true });
+    }
+
     const archived = await Medicine.findOneAndUpdate(
       scopedFilter(ctx.activeTenantId, { _id: toObjectId(id) }),
       { $set: { archived: true, updatedBy: toObjectId(ctx.userId) } },

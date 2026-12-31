@@ -39,7 +39,7 @@ export function buildDemoSitePayload(tpl: TemplateDefinition): PublicSitePayload
       pinCode: "282002",
       googleMapsUrl: "https://maps.google.com",
       description: isHospital
-        ? "Central hospital pharmacy providing transparent published stock snapshots."
+        ? "Central hospital pharmacy with clear medicine availability and contact information."
         : "Trusted neighborhood medical shop serving Agra with published medicine stock.",
       hospitalName: isHospital ? "City Care Multi-Speciality Hospital" : undefined,
       hospitalDepartment: isHospital ? "Central OPD Pharmacy" : undefined,
@@ -55,7 +55,7 @@ export function buildDemoSitePayload(tpl: TemplateDefinition): PublicSitePayload
         ? "Institutional Pharmacy You Can Trust"
         : "Your Trusted Neighborhood Pharmacy",
       heroSubheadline: isHospital
-        ? "Latest published hospital stock snapshot, timings, and department details."
+        ? "Browse our medicine list, opening timings, and department details."
         : "Check published medicine availability, hours, and WhatsApp contact.",
       primaryColor: tpl.defaultPrimaryColor,
       secondaryColor: tpl.defaultSecondaryColor,

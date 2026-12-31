@@ -114,7 +114,7 @@ const PASTEL_BENTO_CATEGORIES = [
 const PUBLIC_FAQS = [
   {
     q: "Is the stock shown online guaranteed at the counter?",
-    a: "The catalogue shows our latest formally published snapshot with its publication date and time. Please call or WhatsApp before visiting to confirm live counter availability.",
+    a: "The catalogue shows our most recently updated list along with the last-updated date and time. Please call or WhatsApp before visiting to confirm live counter availability.",
   },
   {
     q: "Can I order medicines online or upload prescriptions here?",
@@ -122,7 +122,7 @@ const PUBLIC_FAQS = [
   },
   {
     q: "How often is the public medicine catalogue updated?",
-    a: "We periodically publish fresh stock snapshots from our pharmacy dashboard. Whenever a snapshot is older than recommended, a notice appears above the catalogue.",
+    a: "We update our public medicine list regularly. Whenever the list has not been updated recently, a notice appears above the catalogue.",
   },
   {
     q: "How can I reach the pharmacy directly?",
@@ -273,7 +273,7 @@ export function PharmacyWebsite({
                 ) : (
                   <div className="rounded-3xl border border-white/20 bg-white/10 p-6 backdrop-blur-sm space-y-3">
                     <div className="text-xs uppercase tracking-wider text-emerald-100/80">
-                      Store Hours &amp; Snapshot
+                      Store Hours &amp; Info
                     </div>
                     <div className="text-2xl font-bold">{name}</div>
                     <p className="text-xs text-white/80 leading-relaxed">
@@ -289,7 +289,7 @@ export function PharmacyWebsite({
                   >
                     <div className="min-w-0">
                       <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                        From Latest Snapshot
+                        Featured Medicine
                       </div>
                       <div className="truncate text-sm font-bold">{featuredItem.name}</div>
                       <div className="text-xs text-slate-500">
@@ -362,8 +362,8 @@ export function PharmacyWebsite({
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
                   {featuredItem
-                    ? `${featuredItem.genericName || featuredItem.category} (Published snapshot item)`
-                    : "Explore our published stock snapshot, registration details, and hours."}
+                    ? `${featuredItem.genericName || featuredItem.category}`
+                    : "Explore our medicine list, registration details, and opening hours."}
                 </p>
                 <div className="mt-4 flex items-center justify-between">
                   <span
@@ -465,10 +465,10 @@ export function PharmacyWebsite({
                     </div>
                     <div className="rounded-2xl bg-white/15 p-4 backdrop-blur-sm">
                       <div className="text-2xl font-bold">
-                        {catalogue.publication ? `v${catalogue.publication.version}` : "Ready"}
+                        {catalogue.publication ? catalogue.publication.itemCount : "Open"}
                       </div>
                       <div className="mt-1 text-xs text-white/80">
-                        Latest Snapshot
+                        Medicines Listed
                       </div>
                     </div>
                     <div className="col-span-2 rounded-2xl bg-white p-4 text-slate-900">
