@@ -20,7 +20,7 @@ export default function MandatePage() {
             href="/register"
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
           >
-            Contact Us <ArrowRight className="h-3.5 w-3.5" />
+            Register With Us <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </header>
@@ -135,7 +135,7 @@ export default function MandatePage() {
               href="/register"
               className="inline-flex h-11 items-center gap-2 rounded-full bg-[#073431] px-6 text-sm font-semibold text-white hover:opacity-90"
             >
-              UPFSDA Website Setup · Contact Us <ArrowRight className="h-4 w-4" />
+              Get Your Pharmacy Website · Register With Us <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </section>

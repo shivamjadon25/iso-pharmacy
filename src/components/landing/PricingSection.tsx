@@ -219,7 +219,7 @@ export function PricingSection() {
                     : "bg-[#073431] text-white hover:opacity-90"
                 }`}
               >
-                Contact Us for {plan.name}
+                Register With Us for {plan.name}
               </Link>
             </div>
           );

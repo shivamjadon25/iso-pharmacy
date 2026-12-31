@@ -59,7 +59,7 @@ export default function HomePage() {
               href="/register"
               className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full bg-[#073431] px-4 sm:px-5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
             >
-              Contact Us <ArrowRight className="h-3.5 w-3.5" />
+              Register With Us <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -116,7 +116,7 @@ export default function HomePage() {
                 href="/register"
                 className="inline-flex h-12 items-center gap-2 rounded-full bg-[#073431] px-7 text-sm font-semibold text-white shadow-lg shadow-emerald-950/15 hover:opacity-90 transition-opacity"
               >
-                UPFSDA Mandate Setup · Contact Us <ArrowRight className="h-4 w-4" />
+                Get Your Pharmacy Website · Register With Us <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/sites/sharma-medical-agra"
@@ -297,7 +297,7 @@ export default function HomePage() {
               href="/register"
               className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-[#dcf5b0] px-7 text-sm font-bold text-[#073431] hover:brightness-95"
             >
-              Contact Us Now <ArrowRight className="h-4 w-4" />
+              Register With Us <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -338,7 +338,7 @@ export default function HomePage() {
                 UPFSDA Order
               </Link>
               <Link href="/register" className="hover:text-[#073431]">
-                Contact Us
+                Register With Us
               </Link>
               <a href="#templates" className="hover:text-[#073431]">
                 Templates
