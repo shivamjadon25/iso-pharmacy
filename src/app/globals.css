@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --surface: #ffffff;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--border);
+}
+
+@keyframes isoEyesLook {
+  0%, 100% {
+    transform: translate(0px, 0px) scaleY(1);
+  }
+  20% {
+    transform: translate(-3.8px, -1px) scaleY(1);
+  }
+  40% {
+    transform: translate(3.8px, -1px) scaleY(1);
+  }
+  55% {
+    transform: translate(3.8px, 1px) scaleY(1);
+  }
+  68% {
+    transform: translate(0px, 0px) scaleY(0.12);
+  }
+  76% {
+    transform: translate(0px, 0px) scaleY(1);
+  }
+}
+
+.iso-eyes-look {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: isoEyesLook 2.8s ease-in-out infinite;
+}
+
+@keyframes isoFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes isoFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.iso-fade-1 {
+  animation: isoFadeUp 0.6s ease-out both;
+}
+.iso-fade-2 {
+  animation: isoFadeUp 0.6s ease-out 0.1s both;
+}
+.iso-fade-3 {
+  animation: isoFadeUp 0.6s ease-out 0.2s both;
+}
+.iso-float {
+  animation: isoFloat 5s ease-in-out infinite;
+}

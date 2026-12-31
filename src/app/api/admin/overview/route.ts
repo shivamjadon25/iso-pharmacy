@@ -1,0 +1,108 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/db";
+import { requireSuperAdmin } from "@/lib/tenant/context";
+import { handleApiError } from "@/lib/security/http";
+import {
+  AuditLog,
+  ComplianceRequirement,
+  Domain,
+  Licence,
+  Pharmacist,
+  StockPublication,
+  Subscription,
+  SubscriptionPlan,
+  SupportTicket,
+  Template,
+  Tenant,
+} from "@/models";
+
+export async function GET(req: NextRequest) {
+  try {
+    await requireSuperAdmin(req);
+    await connectDB();
+
+    const [
+      totalTenants,
+      activeTenants,
+      onboardingTenants,
+      suspendedTenants,
+      pendingLicences,
+      pendingPharmacists,
+      openTickets,
+      totalPublications,
+      tenants,
+      licencesQueue,
+      pharmacistsQueue,
+      domains,
+      plans,
+      templates,
+      complianceRequirements,
+      subscriptions,
+      tickets,
+      auditLogs,
+    ] = await Promise.all([
+      Tenant.countDocuments({}),
+      Tenant.countDocuments({ status: "active" }),
+      Tenant.countDocuments({ status: "onboarding" }),
+      Tenant.countDocuments({ status: "suspended" }),
+      Licence.countDocuments({ verificationStatus: "pending_review" }),
+      Pharmacist.countDocuments({ verificationStatus: "pending_review" }),
+      SupportTicket.countDocuments({ status: { $in: ["open", "in_progress"] } }),
+      StockPublication.countDocuments({}),
+      Tenant.find({}).sort({ createdAt: -1 }).limit(100).lean(),
+      Licence.find({})
+        .populate("tenantId", "name slug pharmacyType")
+        .sort({ updatedAt: -1 })
+        .limit(50)
+        .lean(),
+      Pharmacist.find({})
+        .populate("tenantId", "name slug pharmacyType")
+        .sort({ updatedAt: -1 })
+        .limit(50)
+        .lean(),
+      Domain.find({})
+        .populate("tenantId", "name slug")
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean(),
+      SubscriptionPlan.find({}).sort({ monthlyPriceInr: 1 }).lean(),
+      Template.find({}).sort({ sortOrder: 1 }).lean(),
+      ComplianceRequirement.find({}).sort({ sortOrder: 1 }).lean(),
+      Subscription.find({})
+        .populate("tenantId", "name slug")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+      SupportTicket.find({})
+        .populate("tenantId", "name slug")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+      AuditLog.find({}).sort({ createdAt: -1 }).limit(100).lean(),
+    ]);
+
+    return NextResponse.json({
+      stats: {
+        totalTenants,
+        activeTenants,
+        onboardingTenants,
+        suspendedTenants,
+        pendingVerifications: pendingLicences + pendingPharmacists,
+        openTickets,
+        totalPublications,
+      },
+      tenants,
+      licencesQueue,
+      pharmacistsQueue,
+      domains,
+      plans,
+      templates,
+      complianceRequirements,
+      subscriptions,
+      tickets,
+      auditLogs,
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
