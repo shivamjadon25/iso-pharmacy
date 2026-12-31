@@ -6,6 +6,7 @@ import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http"
 import { generateOpaqueToken } from "@/lib/security/crypto";
 import { recordAuditLog } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
+import { addDomainToVercel, removeDomainFromVercel } from "@/lib/vercel-domains";
 import {
   ComplianceRequirement,
   Domain,
@@ -185,6 +186,8 @@ export async function PATCH(req: NextRequest) {
         verifiedAt: data.status === "verified" ? new Date() : null,
       });
 
+      await addDomainToVercel(domain.hostname);
+
       await recordAuditLog({
         tenantId: data.tenantId,
         userId: ctx.userId,
@@ -262,6 +265,7 @@ export async function PATCH(req: NextRequest) {
       if (!isValidObjectId(data.domainId)) throw new ApiError(400, "Invalid domain ID");
       const deleted = await Domain.findByIdAndDelete(toObjectId(data.domainId)).lean();
       if (!deleted) throw new ApiError(404, "Domain not found");
+      await removeDomainFromVercel(deleted.hostname);
       await recordAuditLog({
         tenantId: String(deleted.tenantId),
         userId: ctx.userId,

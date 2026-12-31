@@ -13,6 +13,7 @@ import { registerSchema } from "@/lib/validators";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { recordAuditLog } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
+import { addDomainToVercel } from "@/lib/vercel-domains";
 import { slugifySubdomain } from "@/lib/utils";
 import {
   Domain,
@@ -77,6 +78,9 @@ export async function POST(req: NextRequest) {
       createdBy: user._id,
     });
 
+    const baseDomain = (process.env.PLATFORM_BASE_DOMAIN || "isomorphic.in").toLowerCase();
+    const subdomainHostname = `${slug}.${baseDomain}`;
+
     await Promise.all([
       TenantUser.create({
         tenantId: tenant._id,
@@ -100,7 +104,7 @@ export async function POST(req: NextRequest) {
       }),
       Domain.create({
         tenantId: tenant._id,
-        hostname: `${slug}.${(process.env.PLATFORM_BASE_DOMAIN || "isomorphic.in").toLowerCase()}`,
+        hostname: subdomainHostname,
         type: "subdomain",
         status: "verified",
         isPrimary: true,
@@ -108,6 +112,7 @@ export async function POST(req: NextRequest) {
         sslStatus: "active",
         verifiedAt: new Date(),
       }),
+      addDomainToVercel(subdomainHostname),
       Subscription.create({
         tenantId: tenant._id,
         planKey: "basic",
