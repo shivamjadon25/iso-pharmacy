@@ -3,6 +3,7 @@ import { connectDB, isValidObjectId, toObjectId } from "@/lib/db";
 import { requireTenantContext, scopedFilter } from "@/lib/tenant/context";
 import {
   buildTenantStorageKey,
+  decompressStoredBuffer,
   readFileFromStorage,
   saveFileToStorage,
   validateUploadFile,
@@ -50,6 +51,9 @@ export async function POST(req: NextRequest) {
       checksumSha256: saved.checksumSha256,
       isPublic: ["logo", "hero", "favicon"].includes(purpose),
       provider: saved.provider,
+      data: saved.data ?? null,
+      isCompressed: saved.isCompressed ?? false,
+      compressedSizeBytes: saved.compressedSizeBytes ?? file.size,
     });
 
     await recordAuditLog({
@@ -92,13 +96,23 @@ export async function GET(req: NextRequest) {
     // Strictly scoped to authenticated tenant to prevent IDOR file theft!
     const file = await UploadedFile.findOne(
       scopedFilter(ctx.activeTenantId, { _id: toObjectId(id) })
-    ).lean();
+    )
+      .select("+data")
+      .lean();
 
     if (!file) {
       throw new ApiError(404, "File not found", "NOT_FOUND");
     }
 
-    const buffer = await readFileFromStorage(file.storageKey);
+    const buffer =
+      file.provider === "mongodb" && file.data
+        ? decompressStoredBuffer(
+            Buffer.isBuffer(file.data)
+              ? file.data
+              : Buffer.from(file.data as unknown as Uint8Array),
+            file.isCompressed
+          )
+        : await readFileFromStorage(file.storageKey);
     return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
       headers: {

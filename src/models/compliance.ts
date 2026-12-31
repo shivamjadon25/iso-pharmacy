@@ -123,7 +123,10 @@ export interface IUploadedFile {
   sizeBytes: number;
   checksumSha256: string;
   isPublic: boolean;
-  provider: "local" | "r2";
+  provider: "local" | "r2" | "mongodb";
+  data?: Buffer | null;
+  isCompressed?: boolean;
+  compressedSizeBytes?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -152,7 +155,10 @@ const UploadedFileSchema = new Schema<IUploadedFile>(
     sizeBytes: { type: Number, required: true },
     checksumSha256: { type: String, required: true },
     isPublic: { type: Boolean, default: false },
-    provider: { type: String, enum: ["local", "r2"], default: "local" },
+    provider: { type: String, enum: ["local", "r2", "mongodb"], default: "mongodb" },
+    data: { type: Buffer, default: null, select: false },
+    isCompressed: { type: Boolean, default: false },
+    compressedSizeBytes: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

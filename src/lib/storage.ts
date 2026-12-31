@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import { getEnv } from "@/lib/env";
 import { sanitizeFilename } from "@/lib/utils";
 import { sha256Hex } from "@/lib/security/crypto";
@@ -89,9 +90,37 @@ export function buildTenantStorageKey(
   return `tenants/${tenantId}/${purpose}/${Date.now()}-${rand}-${safeName}`;
 }
 
+export function compressBufferHard(buffer: Buffer): {
+  data: Buffer;
+  isCompressed: boolean;
+  compressedSizeBytes: number;
+} {
+  const deflated = zlib.deflateSync(buffer, { level: 9 });
+  if (deflated.length < buffer.length) {
+    return {
+      data: deflated,
+      isCompressed: true,
+      compressedSizeBytes: deflated.length,
+    };
+  }
+  return {
+    data: buffer,
+    isCompressed: false,
+    compressedSizeBytes: buffer.length,
+  };
+}
+
+export function decompressStoredBuffer(data: Buffer, isCompressed?: boolean): Buffer {
+  if (!isCompressed) return data;
+  return zlib.inflateSync(data);
+}
+
 export async function saveFileToStorage(storageKey: string, buffer: Buffer): Promise<{
-  provider: "local" | "r2";
+  provider: "local" | "r2" | "mongodb";
   checksumSha256: string;
+  data?: Buffer;
+  isCompressed?: boolean;
+  compressedSizeBytes?: number;
 }> {
   const env = getEnv();
   const checksumSha256 = sha256Hex(buffer);
@@ -99,6 +128,25 @@ export async function saveFileToStorage(storageKey: string, buffer: Buffer): Pro
   // Prevent path traversal
   if (storageKey.includes("..") || path.isAbsolute(storageKey)) {
     throw new ApiError(400, "Invalid storage key", "INVALID_STORAGE_KEY");
+  }
+
+  if (env.STORAGE_PROVIDER === "mongodb") {
+    const maxMongoBytes = 2 * 1024 * 1024; // 2 MB strict cap before compression
+    if (buffer.length > maxMongoBytes) {
+      throw new ApiError(
+        400,
+        "Files stored in database must be 2 MB or smaller. Please compress the image/PDF before uploading.",
+        "FILE_TOO_LARGE"
+      );
+    }
+    const compressed = compressBufferHard(buffer);
+    return {
+      provider: "mongodb",
+      checksumSha256,
+      data: compressed.data,
+      isCompressed: compressed.isCompressed,
+      compressedSizeBytes: compressed.compressedSizeBytes,
+    };
   }
 
   if (env.STORAGE_PROVIDER === "local") {

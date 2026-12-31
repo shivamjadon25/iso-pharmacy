@@ -11,7 +11,7 @@ const envSchema = z.object({
   ENCRYPTION_KEY: z.string().default("dev-only-encryption-key-change-in-production-32"),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(7),
   STALE_PUBLICATION_DAYS: z.coerce.number().int().positive().default(7),
-  STORAGE_PROVIDER: z.enum(["local", "r2"]).default("local"),
+  STORAGE_PROVIDER: z.enum(["local", "r2", "mongodb"]).default("mongodb"),
   LOCAL_STORAGE_DIR: z.string().default(".storage"),
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
