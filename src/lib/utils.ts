@@ -121,3 +121,35 @@ export function parsePagination(searchParams: URLSearchParams) {
   const skip = (page - 1) * limit;
   return { page, limit, skip };
 }
+
+/**
+ * Extracts a human-readable error message and per-field error map from API responses
+ * (including Zod VALIDATION_ERROR { details: { field: ["msg"] } }).
+ */
+export function extractApiError(
+  payload: unknown,
+  fallback = "Something went wrong. Please try again."
+): { message: string; fieldErrors: Record<string, string> } {
+  const fieldErrors: Record<string, string> = {};
+  if (!payload || typeof payload !== "object") {
+    return { message: fallback, fieldErrors };
+  }
+  const obj = payload as {
+    error?: string;
+    details?: Record<string, string[] | undefined>;
+  };
+
+  if (obj.details && typeof obj.details === "object") {
+    for (const [k, msgs] of Object.entries(obj.details)) {
+      if (Array.isArray(msgs) && msgs[0]) {
+        fieldErrors[k] = msgs[0];
+      }
+    }
+  }
+
+  const firstFieldMsg = Object.values(fieldErrors)[0];
+  return {
+    message: firstFieldMsg || obj.error || fallback,
+    fieldErrors,
+  };
+}

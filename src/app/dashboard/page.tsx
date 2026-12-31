@@ -33,7 +33,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TemplateThumbnail } from "@/components/templates/TemplateThumbnail";
-import { IsomorphicEyesLoader } from "@/components/ui/isomorphic-loader";
+import {
+  IsomorphicEyesLoader,
+  IsomorphicEyesOverlay,
+} from "@/components/ui/isomorphic-loader";
+import { BottomToast } from "@/components/ui/bottom-toast";
 import {
   PastelBarChart,
   PastelDonutChart,
@@ -106,7 +110,17 @@ export default function PharmacyDashboardPage() {
   const [tab, setTab] = useState<TabKey>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    setBusyLabel(label);
+    try {
+      return await fn();
+    } finally {
+      setBusyLabel(null);
+    }
+  }
 
   const [overview, setOverview] = useState<any>(null);
   const [medicines, setMedicines] = useState<any[]>([]);
@@ -345,25 +359,29 @@ export default function PharmacyDashboardPage() {
   }
 
   async function handlePublishStock() {
-    const res = await fetch("/api/tenant/publications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notes: pubNotes }),
+    await withBusy("Publishing public stock snapshot...", async () => {
+      const res = await fetch("/api/tenant/publications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes: pubNotes }),
+      });
+      const data = await res.json();
+      if (!res.ok) return notify("err", data.error || "Publication failed");
+      notify("ok", `Published snapshot v${data.publication.version}!`);
+      setPubNotes("");
+      await loadPublications();
+      await loadOverview();
     });
-    const data = await res.json();
-    if (!res.ok) return notify("err", data.error || "Publication failed");
-    notify("ok", `Published snapshot v${data.publication.version}!`);
-    setPubNotes("");
-    loadPublications();
-    loadOverview();
   }
 
   async function handleRollback(id: string) {
-    const res = await fetch(`/api/tenant/publications/${id}/rollback`, { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) return notify("err", data.error || "Rollback failed");
-    notify("ok", `Rolled back to new snapshot v${data.publication.version}.`);
-    loadPublications();
+    await withBusy("Restoring snapshot...", async () => {
+      const res = await fetch(`/api/tenant/publications/${id}/rollback`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) return notify("err", data.error || "Rollback failed");
+      notify("ok", `Rolled back to new snapshot v${data.publication.version}.`);
+      await loadPublications();
+    });
   }
 
   async function handleSaveBranding() {
@@ -481,13 +499,14 @@ export default function PharmacyDashboardPage() {
           <p className="mt-0.5 text-[11px] text-slate-600">
             {overview?.metrics?.publishedItemCount ?? 0} medicines live online.
           </p>
-          <Link
-            href={`/sites/${me.tenant.slug}`}
+          <a
+            href={publicUrl}
             target="_blank"
+            rel="noopener noreferrer"
             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-[#073431] py-2 text-xs font-semibold text-white hover:opacity-90"
           >
             View Live Site <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
+          </a>
         </div>
       )}
 
@@ -510,6 +529,8 @@ export default function PharmacyDashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-[#f4fbf9] text-slate-900 p-0 lg:p-4 lg:gap-5">
+      <IsomorphicEyesOverlay open={Boolean(busyLabel)} label={busyLabel || "Working..."} />
+      <BottomToast toast={toast} onClose={() => setToast(null)} />
       <aside className="hidden w-64 shrink-0 lg:block lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]">
         {renderSidebar()}
       </aside>
@@ -573,9 +594,9 @@ export default function PharmacyDashboardPage() {
               />
             </div>
             <NotificationBell
-              hasUnread={
-                Boolean(overview?.metrics?.isStale) ||
-                (overview?.notifications || []).some((n: any) => !n.readAt)
+              unreadCount={
+                (overview?.metrics?.isStale ? 1 : 0) +
+                (overview?.notifications || []).filter((n: any) => !n.readAt).length
               }
               items={[
                 ...(overview?.metrics?.isStale
@@ -615,18 +636,6 @@ export default function PharmacyDashboardPage() {
         </header>
 
         <main className="flex-1 space-y-5 px-4 pb-8 pt-2 lg:px-2">
-          {toast && (
-            <div
-              className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
-                toast.type === "ok"
-                  ? "border-emerald-200 bg-[#dff7e7] text-[#176c3f]"
-                  : "border-red-200 bg-[#ffe1e1] text-[#b42318]"
-              }`}
-            >
-              {toast.msg}
-            </div>
-          )}
-
           {/* Top 3 KPI Row (shown on Overview & Medicines just like Pharmly!) */}
           {(tab === "overview" || tab === "medicines") && (
             <div className="grid gap-4 sm:grid-cols-3">

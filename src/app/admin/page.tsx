@@ -41,7 +41,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleCard } from "@/components/ui/toggle-card";
-import { IsomorphicEyesLoader } from "@/components/ui/isomorphic-loader";
+import {
+  IsomorphicEyesLoader,
+  IsomorphicEyesOverlay,
+} from "@/components/ui/isomorphic-loader";
+import { BottomToast } from "@/components/ui/bottom-toast";
 import {
   PastelBarChart,
   PastelDonutChart,
@@ -62,7 +66,7 @@ import {
   COLOR_PRESETS,
   HOSPITAL_PRICE_FIELD_OPTIONS,
 } from "@/lib/constants";
-import { formatDateTime, formatInr } from "@/lib/utils";
+import { extractApiError, formatDateTime, formatInr } from "@/lib/utils";
 
 type AdminSection =
   | "overview"
@@ -157,7 +161,17 @@ export default function SuperAdminPage() {
   const [section, setSection] = useState<AdminSection>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    setBusyLabel(label);
+    try {
+      return await fn();
+    } finally {
+      setBusyLabel(null);
+    }
+  }
 
   const [tenantSearch, setTenantSearch] = useState("");
   const [tenantTypeFilter, setTenantTypeFilter] = useState<"all" | "retail" | "hospital">("all");
@@ -182,10 +196,15 @@ export default function SuperAdminPage() {
   // Super Admin & Tenant Owner creation state
   const [superAdmins, setSuperAdmins] = useState<any[]>([]);
   const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
+  const [newAdminPwError, setNewAdminPwError] = useState("");
   const [newOwner, setNewOwner] = useState({ name: "", email: "", password: "" });
+  const [newOwnerPwError, setNewOwnerPwError] = useState("");
+  const [newTenantPwError, setNewTenantPwError] = useState("");
 
   // Inquiries & Super Admin Onboard Pharmacy state
   const [inquiries, setInquiries] = useState<any[]>([]);
+  const [editingInquiryId, setEditingInquiryId] = useState<string | null>(null);
+  const [editingInquiry, setEditingInquiry] = useState<any>(null);
   const [showCreateTenant, setShowCreateTenant] = useState(false);
   const [newTenant, setNewTenant] = useState({
     pharmacyType: "retail" as "retail" | "hospital",
@@ -269,6 +288,7 @@ export default function SuperAdminPage() {
         grantedOwnerFeatureKeys: json.owner?.grantedFeatureKeys || [],
         ownerEmail: json.owner?.user?.email || "",
         owners: json.owners || [],
+        domains: json.domains || [],
       });
     } else {
       notify("err", "Could not load pharmacy details.");
@@ -279,6 +299,7 @@ export default function SuperAdminPage() {
   async function saveTenantEditor() {
     if (!selectedTenantId || !tenantEditor) return;
     setEditorSaving(true);
+    setBusyLabel("Saving pharmacy changes...");
     try {
       const res = await fetch(`/api/admin/tenants/${selectedTenantId}`, {
         method: "PATCH",
@@ -323,29 +344,56 @@ export default function SuperAdminPage() {
       });
       if (res.ok) {
         notify("ok", "Saved website customization and owner permissions.");
-        load();
+        await load();
       } else {
         const d = await res.json();
         notify("err", d.error || "Failed to save changes.");
       }
     } finally {
       setEditorSaving(false);
+      setBusyLabel(null);
     }
   }
 
   async function adminAction(payload: Record<string, unknown>, successText: string) {
-    const res = await fetch("/api/admin/actions", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+    await withBusy("Applying changes...", async () => {
+      const res = await fetch("/api/admin/actions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        notify("ok", successText);
+        await load();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        notify("err", d.error || "Action failed.");
+      }
     });
-    if (res.ok) {
-      notify("ok", successText);
-      load();
-    } else {
+  }
+
+  async function updateInquiryStatus(
+    inquiryId: string,
+    status: "contacted" | "archived" | "new" | "onboarded",
+    successMsg: string
+  ) {
+    await withBusy("Updating inquiry...", async () => {
+      const res = await fetch("/api/admin/inquiries", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inquiryId, status }),
+      });
       const d = await res.json().catch(() => ({}));
-      notify("err", d.error || "Action failed.");
-    }
+      if (!res.ok) {
+        notify("err", d.error || "Could not update inquiry status.");
+        return;
+      }
+      setInquiries((prev) =>
+        prev.map((item) => (item.id === inquiryId ? { ...item, status } : item))
+      );
+      notify("ok", successMsg);
+      await load();
+    });
   }
 
   async function handleLogout() {
@@ -507,6 +555,8 @@ export default function SuperAdminPage() {
 
   return (
     <div className="flex min-h-screen bg-[#f4fbf9] text-slate-900 p-0 lg:p-4 lg:gap-5">
+      <IsomorphicEyesOverlay open={Boolean(busyLabel)} label={busyLabel || "Working..."} />
+      <BottomToast toast={toast} onClose={() => setToast(null)} />
       {/* Desktop Floating Rounded Dark-Teal Sidebar */}
       <aside className="hidden w-64 shrink-0 lg:block lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]">
         {renderSidebar()}
@@ -543,7 +593,14 @@ export default function SuperAdminPage() {
               </h1>
               <p className="truncate text-xs text-slate-500">
                 {selectedTenantId && tenantEditor
-                  ? `Customize template, details & owner permissions • /sites/${tenantEditor.tenant.slug}`
+                  ? (() => {
+                      const primary = (tenantEditor.domains || []).find(
+                        (d: any) => d.isPrimary && d.status === "verified"
+                      );
+                      return `Customize template, details & owner permissions • ${
+                        primary?.hostname || `${tenantEditor.tenant.slug}.pharmacy.isomorphic.in`
+                      }`;
+                    })()
                   : SECTION_META[section].subtitle}
               </p>
             </div>
@@ -560,20 +617,20 @@ export default function SuperAdminPage() {
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> Back
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full bg-white"
-                  asChild
+                <a
+                  href={(() => {
+                    const primary = (tenantEditor.domains || []).find(
+                      (d: any) => d.isPrimary && d.status === "verified"
+                    );
+                    if (primary?.hostname) return `https://${primary.hostname}`;
+                    return `/sites/${tenantEditor.tenant.slug}`;
+                  })()}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white shadow-xs hover:opacity-90"
                 >
-                  <a
-                    href={`/sites/${tenantEditor.tenant.slug}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" /> Site
-                  </a>
-                </Button>
+                  <ExternalLink className="h-3.5 w-3.5" /> Visit Site
+                </a>
                 <button
                   disabled={editorSaving}
                   onClick={saveTenantEditor}
@@ -600,10 +657,23 @@ export default function SuperAdminPage() {
                   />
                 </div>
                 <NotificationBell
-                  hasUnread={
-                    data.stats.pendingVerifications > 0 || data.stats.openTickets > 0
+                  unreadCount={
+                    (data.stats.newInquiries || 0) +
+                    (data.stats.pendingVerifications || 0) +
+                    (data.stats.openTickets || 0)
                   }
                   items={[
+                    ...(data.stats.newInquiries > 0
+                      ? [
+                          {
+                            id: "new-inquiries",
+                            title: `${data.stats.newInquiries} new onboarding inquir${data.stats.newInquiries === 1 ? "y" : "ies"}`,
+                            message: "A pharmacy owner submitted details via Get Started. Click to review and onboard.",
+                            type: "success" as const,
+                            onClick: () => setSection("inquiries"),
+                          },
+                        ]
+                      : []),
                     ...(data.stats.pendingVerifications > 0
                       ? [
                           {
@@ -659,23 +729,6 @@ export default function SuperAdminPage() {
 
         {/* Body */}
         <main className="flex-1 space-y-5 px-4 pb-8 pt-2 lg:px-2">
-          {toast && (
-            <div
-              className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-xs ${
-                toast.type === "ok"
-                  ? "border-emerald-200 bg-[#dff7e7] text-[#176c3f]"
-                  : "border-red-200 bg-[#ffe1e1] text-[#b42318]"
-              }`}
-            >
-              {toast.type === "ok" ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-              ) : (
-                <AlertCircle className="h-4 w-4 shrink-0" />
-              )}
-              {toast.msg}
-            </div>
-          )}
-
           {/* ================= OVERVIEW ================= */}
           {section === "overview" && !selectedTenantId && (
             <div className="space-y-5">
@@ -882,18 +935,22 @@ export default function SuperAdminPage() {
                         <UserPlus className="h-3.5 w-3.5" /> Onboard Now
                       </button>
                     )}
+                    {inq.status !== "onboarded" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingInquiryId(editingInquiryId === inq.id ? null : inq.id);
+                          setEditingInquiry({ ...inq });
+                        }}
+                        className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                    )}
                     {inq.status === "new" && (
                       <button
-                        onClick={async () => {
-                          await fetch("/api/admin/inquiries", {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ inquiryId: inq.id, status: "contacted" }),
-                          });
-                          notify("ok", "Marked as contacted.");
-                          loadInquiries();
-                          load();
-                        }}
+                        type="button"
+                        onClick={() => updateInquiryStatus(inq.id, "contacted", "Marked as contacted.")}
                         className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         Mark Contacted
@@ -901,22 +958,88 @@ export default function SuperAdminPage() {
                     )}
                     {inq.status !== "archived" && inq.status !== "onboarded" && (
                       <button
-                        onClick={async () => {
-                          await fetch("/api/admin/inquiries", {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ inquiryId: inq.id, status: "archived" }),
-                          });
-                          notify("ok", "Inquiry archived.");
-                          loadInquiries();
-                          load();
-                        }}
+                        type="button"
+                        onClick={() => updateInquiryStatus(inq.id, "archived", "Inquiry archived.")}
                         className="inline-flex h-8 items-center rounded-full px-3 text-xs text-slate-500 hover:bg-slate-100"
                       >
                         Archive
                       </button>
                     )}
                   </div>
+
+                  {editingInquiryId === inq.id && editingInquiry && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await withBusy("Saving inquiry changes...", async () => {
+                          const res = await fetch("/api/admin/inquiries", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              inquiryId: inq.id,
+                              pharmacyType: editingInquiry.pharmacyType,
+                              pharmacyName: editingInquiry.pharmacyName,
+                              ownerName: editingInquiry.ownerName,
+                              email: editingInquiry.email,
+                              phone: editingInquiry.phone,
+                              whatsappNumber: editingInquiry.whatsappNumber,
+                              addressLine1: editingInquiry.addressLine1,
+                              city: editingInquiry.city,
+                              state: editingInquiry.state,
+                              pinCode: editingInquiry.pinCode,
+                              operatingHoursSummary: editingInquiry.operatingHoursSummary,
+                              preferredSubdomain: editingInquiry.preferredSubdomain,
+                              preferredTemplateKey: editingInquiry.preferredTemplateKey,
+                              licenceNumber: editingInquiry.licenceNumber,
+                              licenceHolderName: editingInquiry.licenceHolderName,
+                              pharmacistName: editingInquiry.pharmacistName,
+                              pharmacistRegNumber: editingInquiry.pharmacistRegNumber,
+                              hospitalName: editingInquiry.hospitalName,
+                              hospitalDepartment: editingInquiry.hospitalDepartment,
+                              adminNotes: editingInquiry.adminNotes,
+                            }),
+                          });
+                          const d = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            notify("err", d.error || "Could not update inquiry.");
+                            return;
+                          }
+                          setInquiries((prev) =>
+                            prev.map((item) =>
+                              item.id === inq.id ? { ...item, ...editingInquiry } : item
+                            )
+                          );
+                          setEditingInquiryId(null);
+                          notify("ok", "Inquiry updated.");
+                        });
+                      }}
+                      className="grid gap-3 rounded-2xl border border-slate-200 bg-[#f4fbf9] p-4 sm:grid-cols-3"
+                    >
+                      <Input placeholder="Pharmacy Name" value={editingInquiry.pharmacyName || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pharmacyName: e.target.value })} />
+                      <Input placeholder="Owner Name" value={editingInquiry.ownerName || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, ownerName: e.target.value })} />
+                      <Input type="email" placeholder="Email" value={editingInquiry.email || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, email: e.target.value })} />
+                      <Input placeholder="Phone" value={editingInquiry.phone || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, phone: e.target.value })} />
+                      <Input placeholder="WhatsApp" value={editingInquiry.whatsappNumber || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, whatsappNumber: e.target.value })} />
+                      <Input placeholder="Preferred Subdomain" value={editingInquiry.preferredSubdomain || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, preferredSubdomain: e.target.value })} />
+                      <Input placeholder="Address" className="sm:col-span-2" value={editingInquiry.addressLine1 || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, addressLine1: e.target.value })} />
+                      <Input placeholder="PIN Code" value={editingInquiry.pinCode || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pinCode: e.target.value })} />
+                      <Input placeholder="City" value={editingInquiry.city || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, city: e.target.value })} />
+                      <Input placeholder="State" value={editingInquiry.state || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, state: e.target.value })} />
+                      <Input placeholder="Hours" value={editingInquiry.operatingHoursSummary || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, operatingHoursSummary: e.target.value })} />
+                      <Input placeholder="Licence Number" value={editingInquiry.licenceNumber || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, licenceNumber: e.target.value })} />
+                      <Input placeholder="Pharmacist Name" value={editingInquiry.pharmacistName || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pharmacistName: e.target.value })} />
+                      <Input placeholder="Pharmacist Reg. No." value={editingInquiry.pharmacistRegNumber || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, pharmacistRegNumber: e.target.value })} />
+                      <Input placeholder="Admin Notes" className="sm:col-span-3" value={editingInquiry.adminNotes || ""} onChange={(e) => setEditingInquiry({ ...editingInquiry, adminNotes: e.target.value })} />
+                      <div className="sm:col-span-3 flex justify-end gap-2">
+                        <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => setEditingInquiryId(null)}>
+                          Cancel
+                        </Button>
+                        <button type="submit" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white">
+                          <Save className="h-3.5 w-3.5" /> Save Changes
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               ))}
               {inquiries.length === 0 && (
@@ -951,32 +1074,39 @@ export default function SuperAdminPage() {
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      const res = await fetch("/api/admin/tenants", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(newTenant),
+                      await withBusy("Onboarding pharmacy & registering domain...", async () => {
+                        const res = await fetch("/api/admin/tenants", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(newTenant),
+                        });
+                        const d = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                          const parsed = extractApiError(d, "Could not onboard pharmacy.");
+                          if (parsed.fieldErrors.ownerPassword) {
+                            setNewTenantPwError(parsed.fieldErrors.ownerPassword);
+                          }
+                          return notify("err", parsed.message);
+                        }
+                        setNewTenantPwError("");
+                        notify("ok", `Onboarded ${d.tenant.name}! Live at ${d.tenant.hostname}`);
+                        setShowCreateTenant(false);
+                        setNewTenant({
+                          pharmacyType: "retail",
+                          pharmacyName: "",
+                          slug: "",
+                          ownerName: "",
+                          ownerEmail: "",
+                          ownerPassword: "",
+                          phone: "",
+                          whatsappNumber: "",
+                          city: "Agra",
+                          state: "Uttar Pradesh",
+                          planKey: "basic",
+                          inquiryId: "",
+                        });
+                        await load();
                       });
-                      const d = await res.json();
-                      if (!res.ok) {
-                        return notify("err", d.error || "Could not onboard pharmacy.");
-                      }
-                      notify("ok", `Onboarded ${d.tenant.name}! Live at ${d.tenant.hostname}`);
-                      setShowCreateTenant(false);
-                      setNewTenant({
-                        pharmacyType: "retail",
-                        pharmacyName: "",
-                        slug: "",
-                        ownerName: "",
-                        ownerEmail: "",
-                        ownerPassword: "",
-                        phone: "",
-                        whatsappNumber: "",
-                        city: "Agra",
-                        state: "Uttar Pradesh",
-                        planKey: "basic",
-                        inquiryId: "",
-                      });
-                      load();
                     }}
                     className="grid gap-3 sm:grid-cols-3"
                   >
@@ -1014,14 +1144,22 @@ export default function SuperAdminPage() {
                       value={newTenant.ownerEmail}
                       onChange={(e) => setNewTenant({ ...newTenant, ownerEmail: e.target.value })}
                     />
-                    <Input
-                      required
-                      type="password"
-                      minLength={10}
-                      placeholder="Owner Password (10+) *"
-                      value={newTenant.ownerPassword}
-                      onChange={(e) => setNewTenant({ ...newTenant, ownerPassword: e.target.value })}
-                    />
+                    <div className="space-y-1">
+                      <Input
+                        required
+                        type="password"
+                        minLength={10}
+                        placeholder="Owner Password (10+) *"
+                        value={newTenant.ownerPassword}
+                        onChange={(e) => {
+                          setNewTenantPwError("");
+                          setNewTenant({ ...newTenant, ownerPassword: e.target.value });
+                        }}
+                      />
+                      {newTenantPwError && (
+                        <p className="text-[11px] font-medium text-red-600">{newTenantPwError}</p>
+                      )}
+                    </div>
                     <Input
                       placeholder="Phone"
                       value={newTenant.phone}
@@ -1179,6 +1317,40 @@ export default function SuperAdminPage() {
                 </div>
               ) : (
                 <>
+                  {/* Always-visible Live Site Bar inside Tenant Workspace */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-[#eef7f5] px-5 py-3">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                        Live Pharmacy URL
+                      </div>
+                      <div className="truncate text-sm font-semibold text-[#073431]">
+                        {(() => {
+                          const primary = (tenantEditor.domains || []).find(
+                            (d: any) => d.isPrimary && d.status === "verified"
+                          );
+                          return primary?.hostname
+                            ? `https://${primary.hostname}`
+                            : `/sites/${tenantEditor.tenant.slug}`;
+                        })()}
+                      </div>
+                    </div>
+                    <a
+                      href={(() => {
+                        const primary = (tenantEditor.domains || []).find(
+                          (d: any) => d.isPrimary && d.status === "verified"
+                        );
+                        return primary?.hostname
+                          ? `https://${primary.hostname}`
+                          : `/sites/${tenantEditor.tenant.slug}`;
+                      })()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" /> Visit Website
+                    </a>
+                  </div>
+
                   <div className="flex flex-wrap gap-2">
                     {([
                       ["template", "Template & Preview"],
@@ -1482,10 +1654,15 @@ export default function SuperAdminPage() {
                               headers: { "Content-Type": "application/json" },
                               body: JSON.stringify(newOwner),
                             });
-                            const d = await res.json();
+                            const d = await res.json().catch(() => ({}));
                             if (!res.ok) {
-                              return notify("err", d.error || "Could not create owner account.");
+                              const parsed = extractApiError(d, "Could not create owner account.");
+                              if (parsed.fieldErrors.password) {
+                                setNewOwnerPwError(parsed.fieldErrors.password);
+                              }
+                              return notify("err", parsed.message);
                             }
+                            setNewOwnerPwError("");
                             notify("ok", `Owner account added: ${newOwner.email}`);
                             setNewOwner({ name: "", email: "", password: "" });
                             openTenantEditor(selectedTenantId);
@@ -1505,14 +1682,22 @@ export default function SuperAdminPage() {
                             value={newOwner.email}
                             onChange={(e) => setNewOwner({ ...newOwner, email: e.target.value })}
                           />
-                          <Input
-                            required
-                            type="password"
-                            minLength={10}
-                            placeholder="Password (10+ letters & nums)"
-                            value={newOwner.password}
-                            onChange={(e) => setNewOwner({ ...newOwner, password: e.target.value })}
-                          />
+                          <div className="space-y-1">
+                            <Input
+                              required
+                              type="password"
+                              minLength={10}
+                              placeholder="Password (10+ letters & nums)"
+                              value={newOwner.password}
+                              onChange={(e) => {
+                                setNewOwnerPwError("");
+                                setNewOwner({ ...newOwner, password: e.target.value });
+                              }}
+                            />
+                            {newOwnerPwError && (
+                              <p className="text-[11px] font-medium text-red-600">{newOwnerPwError}</p>
+                            )}
+                          </div>
                           <button
                             type="submit"
                             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"
@@ -1892,10 +2077,15 @@ export default function SuperAdminPage() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify(newAdmin),
                     });
-                    const d = await res.json();
+                    const d = await res.json().catch(() => ({}));
                     if (!res.ok) {
-                      return notify("err", d.error || "Could not create Super Admin.");
+                      const parsed = extractApiError(d, "Could not create Super Admin.");
+                      if (parsed.fieldErrors.password) {
+                        setNewAdminPwError(parsed.fieldErrors.password);
+                      }
+                      return notify("err", parsed.message);
                     }
+                    setNewAdminPwError("");
                     notify("ok", `Super Admin created: ${newAdmin.email}`);
                     setNewAdmin({ name: "", email: "", password: "" });
                     loadSuperAdmins();
@@ -1915,14 +2105,22 @@ export default function SuperAdminPage() {
                     value={newAdmin.email}
                     onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
                   />
-                  <Input
-                    required
-                    type="password"
-                    minLength={10}
-                    placeholder="Password (10+ letters & nums)"
-                    value={newAdmin.password}
-                    onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
-                  />
+                  <div className="space-y-1">
+                    <Input
+                      required
+                      type="password"
+                      minLength={10}
+                      placeholder="Password (10+ letters & nums)"
+                      value={newAdmin.password}
+                      onChange={(e) => {
+                        setNewAdminPwError("");
+                        setNewAdmin({ ...newAdmin, password: e.target.value });
+                      }}
+                    />
+                    {newAdminPwError && (
+                      <p className="text-[11px] font-medium text-red-600">{newAdminPwError}</p>
+                    )}
+                  </div>
                   <button
                     type="submit"
                     className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90"

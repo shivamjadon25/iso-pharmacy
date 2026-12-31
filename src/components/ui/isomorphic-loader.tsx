@@ -98,3 +98,29 @@ export function IsomorphicEyesLoader({
     </div>
   );
 }
+
+/**
+ * Full-screen subtle blurred backdrop with animated Isomorphic eyes loader
+ * for any async operation taking time.
+ */
+export function IsomorphicEyesOverlay({
+  open,
+  label = "Working on it...",
+}: {
+  open: boolean;
+  label?: string;
+}) {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#f4fbf9]/65 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+    >
+      <div className="rounded-3xl border border-emerald-950/5 bg-white/90 px-8 py-6 shadow-xl">
+        <IsomorphicEyesLoader label={label} size="md" />
+      </div>
+    </div>
+  );
+}

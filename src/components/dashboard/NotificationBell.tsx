@@ -16,10 +16,12 @@ export interface BellNotificationItem {
 export function NotificationBell({
   items,
   hasUnread,
+  unreadCount,
   emptyText = "You're all caught up. No notifications.",
 }: {
   items: BellNotificationItem[];
   hasUnread?: boolean;
+  unreadCount?: number;
   emptyText?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -35,7 +37,7 @@ export function NotificationBell({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [open]);
 
-  const showDot = hasUnread ?? items.length > 0;
+  const count = unreadCount ?? (hasUnread ? items.length : 0);
 
   return (
     <div ref={ref} className="relative">
@@ -47,8 +49,10 @@ export function NotificationBell({
         className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-700 shadow-xs transition-colors hover:bg-[#eef7f5] hover:text-[#073431]"
       >
         <Bell className="h-4 w-4" />
-        {showDot && (
-          <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+        {count > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
+            {count > 99 ? "99+" : count}
+          </span>
         )}
       </button>
 
