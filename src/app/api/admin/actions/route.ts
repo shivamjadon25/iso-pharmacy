@@ -4,6 +4,7 @@ import { connectDB, isValidObjectId, toObjectId } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/tenant/context";
 import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http";
 import { generateOpaqueToken } from "@/lib/security/crypto";
+import { getTenantPlan } from "@/lib/services/plan-guard";
 import { recordAuditLog } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
 import { addDomainToVercel, removeDomainFromVercel } from "@/lib/vercel-domains";
@@ -12,6 +13,7 @@ import {
   Domain,
   Licence,
   Pharmacist,
+  Subscription,
   SubscriptionPlan,
   SupportTicket,
   Tenant,
@@ -65,11 +67,16 @@ const domainDeleteAdminSchema = z.object({
 
 const planUpdateSchema = z.object({
   planId: z.string(),
+  name: z.string().trim().min(1).max(80).optional(),
+  description: z.string().trim().max(300).optional(),
+  badge: z.string().trim().max(40).optional(),
+  isFeatured: z.boolean().optional(),
   monthlyPriceInr: z.number().min(0).optional(),
   annualPriceInr: z.number().min(0).optional(),
   medicineLimit: z.number().int().min(1).optional(),
   staffLimit: z.number().int().min(1).optional(),
   customDomainAllowed: z.boolean().optional(),
+  features: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -170,6 +177,17 @@ export async function PATCH(req: NextRequest) {
       const tid = toObjectId(data.tenantId);
       const exists = await Tenant.exists({ _id: tid });
       if (!exists) throw new ApiError(404, "Pharmacy not found");
+
+      if (data.type === "custom") {
+        const plan = await getTenantPlan(data.tenantId);
+        if (!plan.customDomainAllowed) {
+          throw new ApiError(
+            403,
+            `Custom domains are not included in the ${plan.name} plan. Upgrade this pharmacy to Standard or Hospital Pharmacy first.`,
+            "PLAN_UPGRADE_REQUIRED"
+          );
+        }
+      }
 
       if (data.isPrimary) {
         await Domain.updateMany({ tenantId: tid }, { $set: { isPrimary: false } });
@@ -306,6 +324,58 @@ export async function PATCH(req: NextRequest) {
         severity: "security",
       });
       return NextResponse.json({ domain });
+    }
+
+    if (action === "tenant_change_plan") {
+      const parsed = z
+        .object({
+          tenantId: z.string(),
+          planKey: z.enum(["basic", "standard", "premium"]),
+          billingCycle: z.enum(["monthly", "annual"]).optional().default("monthly"),
+        })
+        .parse(body);
+      if (!isValidObjectId(parsed.tenantId)) {
+        throw new ApiError(400, "Invalid tenant ID");
+      }
+      const tid = toObjectId(parsed.tenantId);
+      const planDoc = await SubscriptionPlan.findOne({ key: parsed.planKey }).lean();
+      if (!planDoc) {
+        throw new ApiError(404, "Subscription plan not found");
+      }
+      const now = new Date();
+      const periodEnd = new Date(
+        now.getTime() +
+          (parsed.billingCycle === "annual" ? 365 : 30) * 24 * 60 * 60 * 1000
+      );
+      const sub = await Subscription.findOneAndUpdate(
+        { tenantId: tid },
+        {
+          $set: {
+            planId: planDoc._id,
+            planKey: parsed.planKey,
+            billingCycle: parsed.billingCycle,
+            amountInr:
+              parsed.billingCycle === "annual"
+                ? planDoc.annualPriceInr
+                : planDoc.monthlyPriceInr,
+            status: "active",
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+          },
+        },
+        { new: true, upsert: true }
+      ).lean();
+
+      await recordAuditLog({
+        tenantId: parsed.tenantId,
+        userId: ctx.userId,
+        userEmail: ctx.email,
+        action: "admin.tenant_change_plan",
+        resource: "subscriptions",
+        resourceId: String(sub?._id || ""),
+        after: { planKey: parsed.planKey, billingCycle: parsed.billingCycle },
+      });
+      return NextResponse.json({ subscription: sub });
     }
 
     if (action === "update_plan") {

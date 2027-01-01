@@ -16,6 +16,7 @@ import {
   Pharmacist,
   PharmacyDetails,
   Subscription,
+  SubscriptionPlan,
   Tenant,
   TenantSettings,
   TenantUser,
@@ -36,9 +37,22 @@ const createTenantSchema = z.object({
     .regex(/[0-9]/, "Password must contain numbers"),
   phone: z.string().trim().max(30).optional().default(""),
   whatsappNumber: z.string().trim().max(30).optional().default(""),
+  addressLine1: z.string().trim().max(240).optional().default(""),
   city: z.string().trim().max(100).optional().default("Agra"),
   state: z.string().trim().max(100).optional().default("Uttar Pradesh"),
+  pinCode: z.string().trim().max(20).optional().default(""),
+  googleMapsUrl: z.string().trim().max(500).optional().default(""),
+  description: z.string().trim().max(2000).optional().default(""),
+  language: z.enum(["en", "hi"]).optional().default("en"),
+  templateKey: z.string().trim().max(80).optional().default(""),
+  logoUrl: z.string().trim().max(500).optional().default(""),
+  ownerPhotoUrl: z.string().trim().max(500).optional().default(""),
+  shopPhotoUrls: z.array(z.string().trim().max(500)).max(6).optional().default([]),
+  licenceNumber: z.string().trim().max(120).optional().default(""),
+  pharmacistName: z.string().trim().max(120).optional().default(""),
+  pharmacistRegNumber: z.string().trim().max(120).optional().default(""),
   planKey: z.enum(["basic", "standard", "premium"]).optional().default("basic"),
+  billingCycle: z.enum(["monthly", "annual"]).optional().default("monthly"),
   inquiryId: z.string().optional(),
 });
 
@@ -82,8 +96,10 @@ export async function POST(req: NextRequest) {
         : null;
 
     const chosenTemplateKey =
-      inquiryDoc?.preferredTemplateKey &&
-      BUILT_IN_TEMPLATES.some((t) => t.key === inquiryDoc.preferredTemplateKey)
+      data.templateKey && BUILT_IN_TEMPLATES.some((t) => t.key === data.templateKey)
+        ? data.templateKey
+        : inquiryDoc?.preferredTemplateKey &&
+          BUILT_IN_TEMPLATES.some((t) => t.key === inquiryDoc.preferredTemplateKey)
         ? inquiryDoc.preferredTemplateKey
         : data.pharmacyType === "hospital"
         ? "apex-medcenter"
@@ -102,7 +118,12 @@ export async function POST(req: NextRequest) {
 
     const baseDomain = (process.env.PLATFORM_BASE_DOMAIN || "pharmacy.isomorphic.in").toLowerCase();
     const subdomainHostname = `${slug}.${baseDomain}`;
-    const planPrices = { basic: 299, standard: 499, premium: 799 };
+    const planDoc = await SubscriptionPlan.findOne({ key: data.planKey }).lean();
+    const fallbackMonthly = { basic: 149, standard: 249, premium: 499 };
+    const fallbackAnnual = { basic: 1499, standard: 2499, premium: 4999 };
+    const finalLicenceNo = data.licenceNumber || inquiryDoc?.licenceNumber || "";
+    const finalPharmName = data.pharmacistName || inquiryDoc?.pharmacistName || "";
+    const finalPharmReg = data.pharmacistRegNumber || inquiryDoc?.pharmacistRegNumber || "";
 
     await Promise.all([
       TenantUser.create({
@@ -120,13 +141,13 @@ export async function POST(req: NextRequest) {
         email: data.ownerEmail,
         phone: data.phone || inquiryDoc?.phone || "",
         whatsappNumber: data.whatsappNumber || inquiryDoc?.whatsappNumber || data.phone || "",
-        addressLine1: inquiryDoc?.addressLine1 || "",
+        addressLine1: data.addressLine1 || inquiryDoc?.addressLine1 || "",
         city: data.city || inquiryDoc?.city || "",
         district: inquiryDoc?.district || data.city || "",
         state: data.state || inquiryDoc?.state || "Uttar Pradesh",
-        pinCode: inquiryDoc?.pinCode || "",
-        googleMapsUrl: inquiryDoc?.googleMapsUrl || "",
-        description: inquiryDoc?.description || "",
+        pinCode: data.pinCode || inquiryDoc?.pinCode || "",
+        googleMapsUrl: data.googleMapsUrl || inquiryDoc?.googleMapsUrl || "",
+        description: data.description || inquiryDoc?.description || "",
         hospitalName: inquiryDoc?.hospitalName || "",
         hospitalDepartment: inquiryDoc?.hospitalDepartment || "",
         hospitalRegistrationDetails: inquiryDoc?.hospitalRegistrationDetails || "",
@@ -138,29 +159,36 @@ export async function POST(req: NextRequest) {
         primaryColor: tplDef.defaultPrimaryColor,
         secondaryColor: tplDef.defaultSecondaryColor,
         fontFamily: tplDef.defaultFontFamily,
+        language: data.language || "en",
+        logoUrl: data.logoUrl || null,
+        ownerDisplayName: data.ownerName,
+        ownerPhotoUrl: data.ownerPhotoUrl || null,
+        showOwnerSection: true,
+        shopPhotoUrls: (data.shopPhotoUrls || []).filter(Boolean).slice(0, 6),
+        showShopGallery: true,
       }),
-      inquiryDoc?.licenceNumber
+      finalLicenceNo
         ? Licence.create({
             tenantId: tenant._id,
-            licenceNumber: inquiryDoc.licenceNumber,
-            licenceType: inquiryDoc.licenceType || "Form 20 / 21",
-            holderName: inquiryDoc.licenceHolderName || data.ownerName,
+            licenceNumber: finalLicenceNo,
+            licenceType: inquiryDoc?.licenceType || "Form 20 / 21",
+            holderName: inquiryDoc?.licenceHolderName || data.ownerName,
             issuingAuthority:
-              inquiryDoc.issuingAuthority ||
+              inquiryDoc?.issuingAuthority ||
               "Food Safety and Drug Administration, Uttar Pradesh",
             verificationStatus: "pending_review",
             isPubliclyVisible: true,
           })
         : Promise.resolve(),
-      inquiryDoc?.pharmacistName && inquiryDoc?.pharmacistRegNumber
+      finalPharmName && finalPharmReg
         ? Pharmacist.create({
             tenantId: tenant._id,
-            fullName: inquiryDoc.pharmacistName,
-            registrationNumber: inquiryDoc.pharmacistRegNumber,
+            fullName: finalPharmName,
+            registrationNumber: finalPharmReg,
             pharmacyCouncil:
-              inquiryDoc.pharmacistCouncil || "Uttar Pradesh Pharmacy Council",
-            publicDisplayConsent: Boolean(inquiryDoc.publicDisplayConsent),
-            consentRecordedAt: inquiryDoc.publicDisplayConsent ? new Date() : null,
+              inquiryDoc?.pharmacistCouncil || "Uttar Pradesh Pharmacy Council",
+            publicDisplayConsent: Boolean(inquiryDoc?.publicDisplayConsent),
+            consentRecordedAt: inquiryDoc?.publicDisplayConsent ? new Date() : null,
             verificationStatus: "pending_review",
             isPrimary: true,
           })
@@ -177,12 +205,19 @@ export async function POST(req: NextRequest) {
       }),
       Subscription.create({
         tenantId: tenant._id,
+        planId: planDoc?._id,
         planKey: data.planKey,
-        billingCycle: "monthly",
+        billingCycle: data.billingCycle || "monthly",
         status: "active",
-        amountInr: planPrices[data.planKey],
+        amountInr:
+          data.billingCycle === "annual"
+            ? planDoc?.annualPriceInr ?? fallbackAnnual[data.planKey]
+            : planDoc?.monthlyPriceInr ?? fallbackMonthly[data.planKey],
         currentPeriodStart: new Date(),
-        currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        currentPeriodEnd: new Date(
+          Date.now() +
+            (data.billingCycle === "annual" ? 365 : 30) * 24 * 60 * 60 * 1000
+        ),
         provider: "manual",
       }),
       addDomainToVercel(subdomainHostname),

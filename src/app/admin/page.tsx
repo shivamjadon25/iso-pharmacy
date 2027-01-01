@@ -57,7 +57,7 @@ import {
   NotificationBell,
   type BellNotificationItem,
 } from "@/components/dashboard/NotificationBell";
-import { TemplateThumbnail } from "@/components/templates/TemplateThumbnail";
+import { LiveTemplateCard } from "@/components/templates/LiveTemplateCard";
 import {
   PharmacyWebsite,
   type PublicSitePayload,
@@ -78,6 +78,7 @@ type AdminSection =
   | "domains"
   | "compliance"
   | "plans"
+  | "offers"
   | "tickets"
   | "admins"
   | "audit";
@@ -114,6 +115,28 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
+function PlanBadge({ planKey, planName }: { planKey?: string; planName?: string }) {
+  const key = (planKey || "basic").toLowerCase();
+  const label =
+    planName ||
+    (key === "standard"
+      ? "Standard"
+      : key === "premium"
+      ? "Hospital Pharmacy"
+      : "Basic");
+  const cls =
+    key === "standard"
+      ? "bg-[#e1f885] text-[#073431] border border-[#cde86a]"
+      : key === "premium"
+      ? "bg-blue-50 text-blue-800 border border-blue-200"
+      : "bg-slate-100 text-slate-700 border border-slate-200";
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
 const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = {
   overview: {
     title: "Overview",
@@ -143,6 +166,10 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
     title: "Plans & Pricing",
     subtitle: "Manage SaaS tiers, limits, and custom domain access",
   },
+  offers: {
+    title: "Promotional Offers",
+    subtitle: "Add or pause live offer banners shown on the website & pricing",
+  },
   tickets: {
     title: "Help & Support",
     subtitle: "Respond to pharmacy owner and staff requests",
@@ -161,7 +188,18 @@ export default function SuperAdminPage() {
   const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [section, setSection] = useState<AdminSection>("overview");
+  const [prevSection, setPrevSection] = useState<AdminSection>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const goSection = useCallback(
+    (next: AdminSection) => {
+      if (next !== section) setPrevSection(section);
+      setSection(next);
+      setSelectedTenantId(null);
+      setMobileNavOpen(false);
+    },
+    [section]
+  );
   const [loading, setLoading] = useState(true);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -184,6 +222,7 @@ export default function SuperAdminPage() {
 
   const [tenantSearch, setTenantSearch] = useState("");
   const [tenantTypeFilter, setTenantTypeFilter] = useState<"all" | "retail" | "hospital">("all");
+  const [planFilter, setPlanFilter] = useState<"all" | "basic" | "standard" | "premium">("all");
 
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [tenantEditor, setTenantEditor] = useState<any>(null);
@@ -201,6 +240,34 @@ export default function SuperAdminPage() {
   const [editingDomainHost, setEditingDomainHost] = useState("");
   const [editingDomainStatus, setEditingDomainStatus] = useState<string>("verified");
   const [editingDomainPrimary, setEditingDomainPrimary] = useState(false);
+
+  // Plan editor state
+  const [editingPlan, setEditingPlan] = useState<{
+    _id: string;
+    name: string;
+    badge: string;
+    isFeatured: boolean;
+    description: string;
+    monthlyPriceInr: number;
+    annualPriceInr: number;
+    medicineLimit: number;
+    staffLimit: number;
+    customDomainAllowed: boolean;
+    featuresText: string;
+  } | null>(null);
+
+  // Offers management state
+  const [offers, setOffers] = useState<any[]>([]);
+  const [newOffer, setNewOffer] = useState({
+    title: "",
+    badgeText: "Limited Offer",
+    description: "",
+    validUntil: "31 March 2027",
+    ctaLabel: "Claim Offer",
+    ctaHref: "/register",
+    showOnLanding: true,
+    showOnPricing: true,
+  });
 
   // Super Admin & Tenant Owner creation state
   const [superAdmins, setSuperAdmins] = useState<any[]>([]);
@@ -226,9 +293,21 @@ export default function SuperAdminPage() {
     ownerPassword: "",
     phone: "",
     whatsappNumber: "",
+    addressLine1: "",
     city: "Agra",
     state: "Uttar Pradesh",
+    pinCode: "",
+    googleMapsUrl: "",
+    language: "en" as "en" | "hi",
+    templateKey: "mediheal-emerald",
+    logoUrl: "",
+    ownerPhotoUrl: "",
+    shopPhotosText: "",
+    licenceNumber: "",
+    pharmacistName: "",
+    pharmacistRegNumber: "",
     planKey: "basic" as "basic" | "standard" | "premium",
+    billingCycle: "monthly" as "monthly" | "annual",
     inquiryId: "",
   });
 
@@ -237,14 +316,21 @@ export default function SuperAdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const [refreshing, setRefreshing] = useState(false);
+
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/overview");
-    if (res.status === 401 || res.status === 403) {
-      router.push("/login");
-      return;
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/overview");
+      if (res.status === 401 || res.status === 403) {
+        router.push("/login");
+        return;
+      }
+      if (res.ok) setData(await res.json());
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-    if (res.ok) setData(await res.json());
-    setLoading(false);
   }, [router]);
 
   const loadSuperAdmins = useCallback(async () => {
@@ -257,6 +343,11 @@ export default function SuperAdminPage() {
     if (res.ok) setInquiries((await res.json()).inquiries || []);
   }, []);
 
+  const loadOffers = useCallback(async () => {
+    const res = await fetch("/api/admin/offers");
+    if (res.ok) setOffers((await res.json()).offers || []);
+  }, []);
+
   useEffect(() => {
     load();
   }, [load]);
@@ -264,7 +355,8 @@ export default function SuperAdminPage() {
   useEffect(() => {
     if (section === "admins") loadSuperAdmins();
     if (section === "inquiries") loadInquiries();
-  }, [section, loadSuperAdmins, loadInquiries]);
+    if (section === "offers") loadOffers();
+  }, [section, loadSuperAdmins, loadInquiries, loadOffers]);
 
   const openTenantEditor = useCallback(async (tenantId: string) => {
     setSection("tenants");
@@ -273,11 +365,20 @@ export default function SuperAdminPage() {
     setShowLivePreview(false);
     setTenantEditor(null);
     setMobileNavOpen(false);
-    const res = await fetch(`/api/admin/tenants/${tenantId}`);
+    setBusyKey(`open-tenant-${tenantId}`);
+    setBusyLabel("Loading pharmacy details...");
+    let res: Response;
+    try {
+      res = await fetch(`/api/admin/tenants/${tenantId}`);
+    } finally {
+      setBusyKey(null);
+      setBusyLabel(null);
+    }
     if (res.ok) {
       const json = await res.json();
       setTenantEditor({
         tenant: json.tenant,
+        plan: json.plan || null,
         settings: json.settings || {
           templateKey: "mediheal-emerald",
           websiteTitle: json.tenant?.name || "",
@@ -453,6 +554,7 @@ export default function SuperAdminPage() {
     { key: "verifications", label: "Verifications", icon: ClipboardCheck, badge: data.stats.pendingVerifications || undefined },
     { key: "domains", label: "Domains", icon: Globe },
     { key: "plans", label: "Plans", icon: CreditCard },
+    { key: "offers", label: "Offers", icon: Sparkles },
   ];
 
   const secondaryNav: { key: AdminSection; label: string; icon: any; badge?: number }[] = [
@@ -464,10 +566,11 @@ export default function SuperAdminPage() {
 
   const filteredTenants = (data.tenants || []).filter((t: any) => {
     const matchesType = tenantTypeFilter === "all" || t.pharmacyType === tenantTypeFilter;
+    const matchesPlan = planFilter === "all" || (t.planKey || "basic") === planFilter;
     const q = tenantSearch.trim().toLowerCase();
     const matchesSearch =
       !q || t.name?.toLowerCase().includes(q) || t.slug?.toLowerCase().includes(q);
-    return matchesType && matchesSearch;
+    return matchesType && matchesPlan && matchesSearch;
   });
 
   const renderSidebar = () => (
@@ -510,11 +613,7 @@ export default function SuperAdminPage() {
           return (
             <button
               key={item.key}
-              onClick={() => {
-                setSection(item.key);
-                setSelectedTenantId(null);
-                setMobileNavOpen(false);
-              }}
+              onClick={() => goSection(item.key)}
               className={`flex w-full items-center justify-between rounded-full px-3.5 py-2.5 text-[13px] font-medium transition-all ${
                 active
                   ? "bg-[#073431] text-white shadow-sm font-semibold"
@@ -548,11 +647,7 @@ export default function SuperAdminPage() {
           return (
             <button
               key={item.key}
-              onClick={() => {
-                setSection(item.key);
-                setSelectedTenantId(null);
-                setMobileNavOpen(false);
-              }}
+              onClick={() => goSection(item.key)}
               className={`flex w-full items-center justify-between rounded-full px-3.5 py-2.5 text-[13px] font-medium transition-all ${
                 active
                   ? "bg-[#073431] text-white shadow-sm font-semibold"
@@ -644,30 +739,42 @@ export default function SuperAdminPage() {
               </Button>
               <button
                 type="button"
-                disabled={deleteConfirmText.trim() !== deleteTarget.slug}
+                disabled={
+                  deleteConfirmText.trim() !== deleteTarget.slug ||
+                  busyKey === "delete-tenant"
+                }
                 onClick={async () => {
                   const target = deleteTarget;
-                  setDeleteTarget(null);
-                  setDeleteConfirmText("");
-                  await withBusy(`Deleting ${target.name} permanently...`, async () => {
-                    const res = await fetch(`/api/admin/tenants/${target.id}`, {
-                      method: "DELETE",
-                    });
-                    const d = await res.json().catch(() => ({}));
-                    if (!res.ok) {
-                      notify("err", d.error || "Could not delete pharmacy.");
-                      return;
-                    }
-                    if (selectedTenantId === target.id) {
-                      setSelectedTenantId(null);
-                    }
-                    notify("ok", `Permanently deleted ${target.name}.`);
-                    await load();
-                  });
+                  await withBusy(
+                    `Deleting ${target.name} permanently...`,
+                    async () => {
+                      const res = await fetch(`/api/admin/tenants/${target.id}`, {
+                        method: "DELETE",
+                      });
+                      const d = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        notify("err", d.error || "Could not delete pharmacy.");
+                        return;
+                      }
+                      setDeleteTarget(null);
+                      setDeleteConfirmText("");
+                      if (selectedTenantId === target.id) {
+                        setSelectedTenantId(null);
+                      }
+                      notify("ok", `Permanently deleted ${target.name}.`);
+                      await load();
+                    },
+                    "delete-tenant"
+                  );
                 }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-red-600 px-5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Delete Permanently
+                {busyKey === "delete-tenant" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                {busyKey === "delete-tenant" ? "Deleting..." : "Delete Permanently"}
               </button>
             </div>
           </div>
@@ -701,6 +808,23 @@ export default function SuperAdminPage() {
             >
               <Menu className="h-4 w-4" />
             </button>
+            {(section !== "overview" || selectedTenantId) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedTenantId) {
+                    setSelectedTenantId(null);
+                  } else {
+                    const target = prevSection === section ? "overview" : prevSection;
+                    setPrevSection("overview");
+                    setSection(target);
+                  }
+                }}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Back
+              </button>
+            )}
             <div className="min-w-0">
               <h1 className="truncate text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 {selectedTenantId && tenantEditor
@@ -856,9 +980,11 @@ export default function SuperAdminPage() {
                   </h2>
                   <button
                     onClick={load}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-[#f4fbf9]"
+                    disabled={refreshing}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-[#f4fbf9] disabled:opacity-60"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" /> Refresh
+                    <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                    {refreshing ? "Refreshing..." : "Refresh"}
                   </button>
                 </div>
 
@@ -969,10 +1095,16 @@ export default function SuperAdminPage() {
                           </td>
                           <td className="px-4 py-3.5 text-right whitespace-nowrap">
                             <button
+                              disabled={busyKey === `open-tenant-${t._id}`}
                               onClick={() => openTenantEditor(t._id)}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                             >
-                              <SlidersHorizontal className="h-3.5 w-3.5" /> Customize
+                              {busyKey === `open-tenant-${t._id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <SlidersHorizontal className="h-3.5 w-3.5" />
+                              )}
+                              {busyKey === `open-tenant-${t._id}` ? "Opening..." : "Customize"}
                             </button>
                           </td>
                         </tr>
@@ -1038,9 +1170,28 @@ export default function SuperAdminPage() {
                             ownerPassword: "",
                             phone: inq.phone,
                             whatsappNumber: inq.whatsappNumber || inq.phone,
+                            addressLine1: inq.addressLine1 || "",
                             city: inq.city,
                             state: inq.state,
-                            planKey: "basic",
+                            pinCode: inq.pinCode || "",
+                            googleMapsUrl: inq.googleMapsUrl || "",
+                            language: inq.language === "hi" ? "hi" : "en",
+                            templateKey:
+                              inq.preferredTemplateKey ||
+                              (inq.pharmacyType === "hospital"
+                                ? "apex-medcenter"
+                                : "mediheal-emerald"),
+                            logoUrl: "",
+                            ownerPhotoUrl: "",
+                            shopPhotosText: "",
+                            licenceNumber: inq.licenceNumber || "",
+                            pharmacistName: inq.pharmacistName || "",
+                            pharmacistRegNumber: inq.pharmacistRegNumber || "",
+                            planKey:
+                              inq.preferredPlanKey ||
+                              (inq.pharmacyType === "hospital" ? "premium" : "standard"),
+                            billingCycle:
+                              inq.preferredBillingCycle === "annual" ? "annual" : "monthly",
                             inquiryId: inq.id,
                           });
                           setShowCreateTenant(true);
@@ -1205,7 +1356,14 @@ export default function SuperAdminPage() {
                         const res = await fetch("/api/admin/tenants", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify(newTenant),
+                          body: JSON.stringify({
+                            ...newTenant,
+                            shopPhotoUrls: newTenant.shopPhotosText
+                              .split(/\r?\n/)
+                              .map((s) => s.trim())
+                              .filter(Boolean)
+                              .slice(0, 6),
+                          }),
                         });
                         const d = await res.json().catch(() => ({}));
                         if (!res.ok) {
@@ -1227,9 +1385,21 @@ export default function SuperAdminPage() {
                           ownerPassword: "",
                           phone: "",
                           whatsappNumber: "",
+                          addressLine1: "",
                           city: "Agra",
                           state: "Uttar Pradesh",
+                          pinCode: "",
+                          googleMapsUrl: "",
+                          language: "en",
+                          templateKey: "mediheal-emerald",
+                          logoUrl: "",
+                          ownerPhotoUrl: "",
+                          shopPhotosText: "",
+                          licenceNumber: "",
+                          pharmacistName: "",
+                          pharmacistRegNumber: "",
                           planKey: "basic",
+                          billingCycle: "monthly",
                           inquiryId: "",
                         });
                         await load();
@@ -1304,10 +1474,107 @@ export default function SuperAdminPage() {
                       }
                       className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
-                      <option value="basic">Basic Plan (₹299/mo)</option>
-                      <option value="standard">Standard Plan (₹499/mo)</option>
-                      <option value="premium">Premium Plan (₹799/mo)</option>
+                      {(data.plans || []).length > 0 ? (
+                        (data.plans || []).map((p: any) => (
+                          <option key={p.key} value={p.key}>
+                            {p.name} ({formatInr(p.monthlyPriceInr)}/mo + GST{p.badge ? ` · ${p.badge}` : ""})
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="basic">Basic (₹149/mo + GST)</option>
+                          <option value="standard">Standard (₹249/mo + GST · Most Picked)</option>
+                          <option value="premium">Hospital Pharmacy (₹499/mo + GST)</option>
+                        </>
+                      )}
                     </select>
+                    <select
+                      value={newTenant.billingCycle}
+                      onChange={(e) =>
+                        setNewTenant({ ...newTenant, billingCycle: e.target.value as "monthly" | "annual" })
+                      }
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      <option value="monthly">Billing: Monthly</option>
+                      <option value="annual">Billing: Yearly (3 Mo Free)</option>
+                    </select>
+                    <select
+                      value={newTenant.language}
+                      onChange={(e) =>
+                        setNewTenant({ ...newTenant, language: e.target.value as "en" | "hi" })
+                      }
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      <option value="en">Website Language: English</option>
+                      <option value="hi">Website Language: हिंदी (Hindi)</option>
+                    </select>
+                    <select
+                      value={newTenant.templateKey}
+                      onChange={(e) =>
+                        setNewTenant({ ...newTenant, templateKey: e.target.value })
+                      }
+                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      {BUILT_IN_TEMPLATES.filter((t) => t.category === newTenant.pharmacyType).map((t) => (
+                        <option key={t.key} value={t.key}>
+                          Template: {t.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      placeholder="WhatsApp Number"
+                      value={newTenant.whatsappNumber}
+                      onChange={(e) => setNewTenant({ ...newTenant, whatsappNumber: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Street Address & Landmark"
+                      className="sm:col-span-2"
+                      value={newTenant.addressLine1}
+                      onChange={(e) => setNewTenant({ ...newTenant, addressLine1: e.target.value })}
+                    />
+                    <Input
+                      placeholder="PIN Code"
+                      value={newTenant.pinCode}
+                      onChange={(e) => setNewTenant({ ...newTenant, pinCode: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Google Maps Link (Optional)"
+                      value={newTenant.googleMapsUrl}
+                      onChange={(e) => setNewTenant({ ...newTenant, googleMapsUrl: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Logo URL (Optional)"
+                      value={newTenant.logoUrl}
+                      onChange={(e) => setNewTenant({ ...newTenant, logoUrl: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Owner Photo URL (Optional)"
+                      value={newTenant.ownerPhotoUrl}
+                      onChange={(e) => setNewTenant({ ...newTenant, ownerPhotoUrl: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Drug Licence No. (Optional)"
+                      value={newTenant.licenceNumber}
+                      onChange={(e) => setNewTenant({ ...newTenant, licenceNumber: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Pharmacist Name (Optional)"
+                      value={newTenant.pharmacistName}
+                      onChange={(e) => setNewTenant({ ...newTenant, pharmacistName: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Pharmacist Reg. No. (Optional)"
+                      value={newTenant.pharmacistRegNumber}
+                      onChange={(e) => setNewTenant({ ...newTenant, pharmacistRegNumber: e.target.value })}
+                    />
+                    <div className="sm:col-span-3">
+                      <Textarea
+                        rows={2}
+                        placeholder="Medical Shop Photo URLs (optional, one per line, max 6)"
+                        value={newTenant.shopPhotosText}
+                        onChange={(e) => setNewTenant({ ...newTenant, shopPhotosText: e.target.value })}
+                      />
+                    </div>
                     <div className="sm:col-span-3 flex justify-end gap-2">
                       <Button type="button" variant="outline" className="rounded-full" onClick={() => setShowCreateTenant(false)}>
                         Cancel
@@ -1357,6 +1624,31 @@ export default function SuperAdminPage() {
                     </button>
                   ))}
                 </div>
+                {/* Plan Bifurcation Filter Bar */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                    By Plan:
+                  </span>
+                  {([
+                    { key: "all", label: `All Plans (${data.tenants?.length || 0})` },
+                    { key: "basic", label: `Basic (${data.stats?.planBreakdown?.basic ?? 0})` },
+                    { key: "standard", label: `Standard (${data.stats?.planBreakdown?.standard ?? 0})` },
+                    { key: "premium", label: `Hospital (${data.stats?.planBreakdown?.premium ?? 0})` },
+                  ] as const).map((pf) => (
+                    <button
+                      key={pf.key}
+                      type="button"
+                      onClick={() => setPlanFilter(pf.key)}
+                      className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                        planFilter === pf.key
+                          ? "bg-[#073431] text-white"
+                          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {pf.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="overflow-x-auto">
@@ -1364,6 +1656,7 @@ export default function SuperAdminPage() {
                   <thead className="bg-[#eef1ef] text-[11px] font-semibold text-slate-600">
                     <tr>
                       <th className="rounded-l-lg px-4 py-3">Pharmacy</th>
+                      <th className="px-4 py-3">Plan</th>
                       <th className="px-4 py-3">Type</th>
                       <th className="px-4 py-3">Last Published</th>
                       <th className="px-4 py-3">Status</th>
@@ -1377,6 +1670,9 @@ export default function SuperAdminPage() {
                           <div className="font-semibold text-slate-900">{t.name}</div>
                           <div className="text-xs text-slate-500">/sites/{t.slug}</div>
                         </td>
+                        <td className="px-4 py-3.5">
+                          <PlanBadge planKey={t.planKey} planName={t.planName} />
+                        </td>
                         <td className="px-4 py-3.5 text-xs capitalize text-slate-600">
                           {t.pharmacyType}
                         </td>
@@ -1388,10 +1684,16 @@ export default function SuperAdminPage() {
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap space-x-2">
                           <button
+                            disabled={busyKey === `open-tenant-${t._id}`}
                             onClick={() => openTenantEditor(t._id)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#e1f885] px-3.5 text-xs font-bold text-[#0b2c2a] hover:brightness-95"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#e1f885] px-3.5 text-xs font-bold text-[#0b2c2a] hover:brightness-95 disabled:opacity-60"
                           >
-                            <SlidersHorizontal className="h-3.5 w-3.5" /> Customize
+                            {busyKey === `open-tenant-${t._id}` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <SlidersHorizontal className="h-3.5 w-3.5" />
+                            )}
+                            {busyKey === `open-tenant-${t._id}` ? "Opening..." : "Customize"}
                           </button>
                           {t.status !== "active" ? (
                             <Button
@@ -1522,6 +1824,47 @@ export default function SuperAdminPage() {
                     ))}
                   </div>
 
+                  {/* Active Plan Badge & Quick Switcher */}
+                  {tenantEditor.plan && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs">
+                      <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600">
+                        <span className="font-semibold text-slate-500">Current Plan:</span>
+                        <PlanBadge planKey={tenantEditor.plan.planKey} planName={tenantEditor.plan.name} />
+                        <span>
+                          • {tenantEditor.plan.medicineLimit.toLocaleString()} medicines • {tenantEditor.plan.staffLimit} staff •{" "}
+                          {tenantEditor.plan.customDomainAllowed ? "Custom domain enabled" : "Platform subdomain only"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-[11px] font-semibold text-slate-500">Change plan:</label>
+                        <select
+                          disabled={busyKey === `change-plan-${selectedTenantId}`}
+                          value={tenantEditor.plan.planKey}
+                          onChange={async (e) => {
+                            const nextPlanKey = e.target.value;
+                            await adminAction(
+                              {
+                                action: "tenant_change_plan",
+                                tenantId: selectedTenantId,
+                                planKey: nextPlanKey,
+                              },
+                              "Pharmacy plan updated.",
+                              `change-plan-${selectedTenantId}`
+                            );
+                            await openTenantEditor(selectedTenantId!);
+                          }}
+                          className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800"
+                        >
+                          {(data.plans || []).map((p: any) => (
+                            <option key={p.key} value={p.key}>
+                              {p.name} ({formatInr(p.monthlyPriceInr)}/mo)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
                   {editorTab === "template" && (
                     <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1563,7 +1906,7 @@ export default function SuperAdminPage() {
                         {BUILT_IN_TEMPLATES.filter(
                           (tpl) => tplFilter === "all" || tpl.category === tplFilter
                         ).map((tpl) => (
-                          <TemplateThumbnail
+                          <LiveTemplateCard
                             key={tpl.key}
                             template={tpl}
                             selected={tenantEditor.settings.templateKey === tpl.key}
@@ -1917,24 +2260,38 @@ export default function SuperAdminPage() {
                           </p>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
-                          {ADMIN_GRANTABLE_OWNER_FEATURES.map((feat) => (
-                            <ToggleCard
-                              key={feat.key}
-                              checked={tenantEditor.grantedOwnerFeatureKeys.includes(feat.key)}
-                              accent="emerald"
-                              label={feat.label}
-                              description={feat.description}
-                              onChange={(next) => {
-                                const set = new Set<string>(tenantEditor.grantedOwnerFeatureKeys);
-                                if (next) set.add(feat.key);
-                                else set.delete(feat.key);
-                                setTenantEditor({
-                                  ...tenantEditor,
-                                  grantedOwnerFeatureKeys: Array.from(set),
-                                });
-                              }}
-                            />
-                          ))}
+                          {ADMIN_GRANTABLE_OWNER_FEATURES.map((feat) => {
+                            const lockedByPlan =
+                              feat.key === "domains" &&
+                              tenantEditor.plan &&
+                              !tenantEditor.plan.customDomainAllowed;
+                            return (
+                              <div key={feat.key} className={lockedByPlan ? "opacity-60 pointer-events-none" : ""}>
+                                <ToggleCard
+                                  checked={
+                                    !lockedByPlan &&
+                                    tenantEditor.grantedOwnerFeatureKeys.includes(feat.key)
+                                  }
+                                  accent="emerald"
+                                  label={feat.label}
+                                  description={
+                                    lockedByPlan
+                                      ? `Locked on ${tenantEditor.plan.name} plan. Upgrade to Standard or Hospital to unlock.`
+                                      : feat.description
+                                  }
+                                  onChange={(next) => {
+                                    const set = new Set<string>(tenantEditor.grantedOwnerFeatureKeys);
+                                    if (next) set.add(feat.key);
+                                    else set.delete(feat.key);
+                                    setTenantEditor({
+                                      ...tenantEditor,
+                                      grantedOwnerFeatureKeys: Array.from(set),
+                                    });
+                                  }}
+                                />
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
@@ -2205,35 +2562,486 @@ export default function SuperAdminPage() {
 
           {/* ================= PLANS ================= */}
           {section === "plans" && !selectedTenantId && (
-            <div className="grid gap-5 md:grid-cols-3">
-              {data.plans.map((p: any, idx: number) => (
-                <div
-                  key={p._id}
-                  className={`rounded-2xl p-6 shadow-xs ${
-                    idx === 1
-                      ? "bg-[#0b2c2a] text-white"
-                      : "border border-slate-200/60 bg-white text-slate-900"
-                  }`}
+            <div className="space-y-6">
+              {editingPlan && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const features = editingPlan.featuresText
+                      .split(/\r?\n/)
+                      .map((f) => f.trim())
+                      .filter(Boolean);
+                    await adminAction(
+                      {
+                        action: "update_plan",
+                        planId: editingPlan._id,
+                        name: editingPlan.name.trim(),
+                        badge: editingPlan.badge.trim(),
+                        isFeatured: editingPlan.isFeatured,
+                        description: editingPlan.description.trim(),
+                        monthlyPriceInr: Number(editingPlan.monthlyPriceInr) || 0,
+                        annualPriceInr: Number(editingPlan.annualPriceInr) || 0,
+                        medicineLimit: Math.max(1, Number(editingPlan.medicineLimit) || 1),
+                        staffLimit: Math.max(1, Number(editingPlan.staffLimit) || 1),
+                        customDomainAllowed: editingPlan.customDomainAllowed,
+                        features,
+                      },
+                      "Plan updated live on website.",
+                      `update-plan-${editingPlan._id}`
+                    );
+                    setEditingPlan(null);
+                  }}
+                  className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs space-y-4"
                 >
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-bold">{p.name}</h3>
-                    {idx === 1 && (
-                      <span className="rounded-full bg-[#e1f885] px-2.5 py-0.5 text-[10px] font-bold text-[#0b2c2a]">
-                        Popular
-                      </span>
-                    )}
+                    <div>
+                      <h3 className="text-sm font-bold text-[#073431]">
+                        Edit Plan: {editingPlan.name}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Changes reflect immediately on the public IsoPharmacy pricing section.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingPlan(null)}
+                      className="text-slate-400 hover:text-slate-700"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                  <div className="mt-4">
-                    <span className="text-3xl font-bold">{formatInr(p.monthlyPriceInr)}</span>
-                    <span className={`text-xs ${idx === 1 ? "text-emerald-100/70" : "text-slate-500"}`}> / month</span>
+
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-1">
+                      <Label>Plan Name</Label>
+                      <Input
+                        required
+                        value={editingPlan.name}
+                        onChange={(e) => setEditingPlan({ ...editingPlan, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Badge Label (Optional)</Label>
+                      <Input
+                        placeholder="Most Picked / Hospital Premise"
+                        value={editingPlan.badge}
+                        onChange={(e) => setEditingPlan({ ...editingPlan, badge: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Monthly Price (₹ + GST)</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        required
+                        value={editingPlan.monthlyPriceInr}
+                        onChange={(e) =>
+                          setEditingPlan({ ...editingPlan, monthlyPriceInr: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Yearly Price (₹ + GST)</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        required
+                        value={editingPlan.annualPriceInr}
+                        onChange={(e) =>
+                          setEditingPlan({ ...editingPlan, annualPriceInr: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label>Short Description</Label>
+                      <Input
+                        value={editingPlan.description}
+                        onChange={(e) =>
+                          setEditingPlan({ ...editingPlan, description: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Medicine Limit</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        required
+                        value={editingPlan.medicineLimit}
+                        onChange={(e) =>
+                          setEditingPlan({ ...editingPlan, medicineLimit: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Staff Login Limit</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        required
+                        value={editingPlan.staffLimit}
+                        onChange={(e) =>
+                          setEditingPlan({ ...editingPlan, staffLimit: Number(e.target.value) })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2 lg:col-span-4">
+                      <Label>Features (one plain-English feature per line)</Label>
+                      <Textarea
+                        rows={6}
+                        value={editingPlan.featuresText}
+                        onChange={(e) =>
+                          setEditingPlan({ ...editingPlan, featuresText: e.target.value })
+                        }
+                        placeholder={"Your own pharmacy website in English or Hindi\nPrintable QR code poster for your counter"}
+                      />
+                    </div>
                   </div>
-                  <div className={`mt-5 space-y-2 border-t pt-4 text-xs ${idx === 1 ? "border-white/10 text-emerald-100/80" : "border-slate-100 text-slate-600"}`}>
-                    <div className="flex justify-between"><span>Medicines</span><strong>{p.medicineLimit}</strong></div>
-                    <div className="flex justify-between"><span>Staff Limit</span><strong>{p.staffLimit}</strong></div>
-                    <div className="flex justify-between"><span>Custom Domain</span><strong>{p.customDomainAllowed ? "Yes" : "No"}</strong></div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap gap-5 text-xs text-slate-700">
+                      <label className="inline-flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={editingPlan.isFeatured}
+                          onChange={(e) =>
+                            setEditingPlan({ ...editingPlan, isFeatured: e.target.checked })
+                          }
+                        />
+                        Highlight as Featured / Most Picked
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={editingPlan.customDomainAllowed}
+                          onChange={(e) =>
+                            setEditingPlan({
+                              ...editingPlan,
+                              customDomainAllowed: e.target.checked,
+                            })
+                          }
+                        />
+                        Custom Domain Allowed
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => setEditingPlan(null)}
+                      >
+                        Cancel
+                      </Button>
+                      <button
+                        type="submit"
+                        disabled={busyKey === `update-plan-${editingPlan._id}`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                      >
+                        {busyKey === `update-plan-${editingPlan._id}` ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Save className="h-3.5 w-3.5" />
+                        )}
+                        {busyKey === `update-plan-${editingPlan._id}` ? "Saving..." : "Save Plan"}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid gap-5 md:grid-cols-3">
+                {data.plans.map((p: any, idx: number) => {
+                  const highlighted = Boolean(p.isFeatured || idx === 1);
+                  return (
+                    <div
+                      key={p._id}
+                      className={`flex flex-col justify-between rounded-2xl p-6 shadow-xs ${
+                        highlighted
+                          ? "bg-[#0b2c2a] text-white"
+                          : "border border-slate-200/60 bg-white text-slate-900"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-base font-bold">{p.name}</h3>
+                          {(p.badge || highlighted) && (
+                            <span className="rounded-full bg-[#e1f885] px-2.5 py-0.5 text-[10px] font-bold text-[#0b2c2a]">
+                              {p.badge || "Popular"}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`mt-1 text-xs ${
+                            highlighted ? "text-emerald-100/75" : "text-slate-500"
+                          }`}
+                        >
+                          {p.description}
+                        </p>
+                        <div className="mt-4 space-y-1.5">
+                          <div className={`text-xs font-semibold uppercase tracking-wider ${highlighted ? "text-[#e1f885]" : "text-emerald-700"}`}>
+                            Monthly
+                          </div>
+                          <div>
+                            <span className="text-3xl font-bold">{formatInr(p.monthlyPriceInr)}</span>
+                            <span className={`text-xs ${highlighted ? "text-emerald-100/70" : "text-slate-500"}`}>
+                              {" "}+ 18% GST / month
+                            </span>
+                          </div>
+                          <div className={`pt-1 text-xs ${highlighted ? "text-emerald-100/85" : "text-slate-600"}`}>
+                            Yearly: <strong>{formatInr(p.annualPriceInr)}</strong> + 18% GST / year
+                          </div>
+                        </div>
+                        <div className={`mt-4 space-y-1.5 border-t pt-3 text-xs ${highlighted ? "border-white/10 text-emerald-100/80" : "border-slate-100 text-slate-600"}`}>
+                          <div className="flex justify-between"><span>Medicines</span><strong>{p.medicineLimit}</strong></div>
+                          <div className="flex justify-between"><span>Staff Logins</span><strong>{p.staffLimit}</strong></div>
+                          <div className="flex justify-between"><span>Custom Domain</span><strong>{p.customDomainAllowed ? "Yes" : "No"}</strong></div>
+                          <div className="flex justify-between"><span>Features listed</span><strong>{(p.features || []).length}</strong></div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingPlan({
+                            _id: p._id,
+                            name: p.name || "",
+                            badge: p.badge || "",
+                            isFeatured: Boolean(p.isFeatured),
+                            description: p.description || "",
+                            monthlyPriceInr: Number(p.monthlyPriceInr) || 0,
+                            annualPriceInr: Number(p.annualPriceInr) || 0,
+                            medicineLimit: Number(p.medicineLimit) || 1000,
+                            staffLimit: Number(p.staffLimit) || 2,
+                            customDomainAllowed: Boolean(p.customDomainAllowed),
+                            featuresText: (p.features || []).join("\n"),
+                          })
+                        }
+                        className={`mt-5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-all ${
+                          highlighted
+                            ? "bg-[#e1f885] text-[#0b2c2a] hover:brightness-95"
+                            : "bg-[#073431] text-white hover:opacity-90"
+                        }`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit Plan &amp; Features
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ================= OFFERS ================= */}
+          {section === "offers" && !selectedTenantId && (
+            <div className="space-y-5">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await withBusy(
+                    "Creating offer...",
+                    async () => {
+                      const res = await fetch("/api/admin/offers", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(newOffer),
+                      });
+                      const d = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        notify("err", d.error || "Could not create offer.");
+                        return;
+                      }
+                      notify("ok", "Offer added live on website!");
+                      setNewOffer({
+                        title: "",
+                        badgeText: "Limited Offer",
+                        description: "",
+                        validUntil: "31 March 2027",
+                        ctaLabel: "Claim Offer",
+                        ctaHref: "/register",
+                        showOnLanding: true,
+                        showOnPricing: true,
+                      });
+                      await loadOffers();
+                    },
+                    "create-offer"
+                  );
+                }}
+                className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-xs space-y-4"
+              >
+                <div>
+                  <h2 className="text-sm font-bold text-[#073431]">Add New Website Offer</h2>
+                  <p className="text-xs text-slate-500">
+                    Active offers appear automatically on the IsoPharmacy landing page and pricing section.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label>Offer Headline *</Label>
+                    <Input
+                      required
+                      placeholder="First 3 Months Free on All Yearly Plans"
+                      value={newOffer.title}
+                      onChange={(e) => setNewOffer({ ...newOffer, title: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Badge Label</Label>
+                    <Input
+                      placeholder="Limited Offer"
+                      value={newOffer.badgeText}
+                      onChange={(e) => setNewOffer({ ...newOffer, badgeText: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Valid Until</Label>
+                    <Input
+                      placeholder="31 March 2027"
+                      value={newOffer.validUntil}
+                      onChange={(e) => setNewOffer({ ...newOffer, validUntil: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2 lg:col-span-4">
+                    <Label>Short Description (Optional)</Label>
+                    <Input
+                      placeholder="Explain the offer clearly in one line..."
+                      value={newOffer.description}
+                      onChange={(e) => setNewOffer({ ...newOffer, description: e.target.value })}
+                    />
                   </div>
                 </div>
-              ))}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-5 text-xs text-slate-700">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newOffer.showOnLanding}
+                        onChange={(e) => setNewOffer({ ...newOffer, showOnLanding: e.target.checked })}
+                      />
+                      Show in Hero
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newOffer.showOnPricing}
+                        onChange={(e) => setNewOffer({ ...newOffer, showOnPricing: e.target.checked })}
+                      />
+                      Show on Pricing
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busyKey === "create-offer"}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  >
+                    {busyKey === "create-offer" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                    {busyKey === "create-offer" ? "Publishing..." : "Publish Offer"}
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-3">
+                {offers.map((o: any) => (
+                  <div
+                    key={o._id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#e1f885] px-2.5 py-0.5 text-[10px] font-bold text-[#073431]">
+                          {o.badgeText || "Offer"}
+                        </span>
+                        <span className="text-sm font-bold text-slate-900">{o.title}</span>
+                        {o.validUntil && (
+                          <span className="text-xs font-semibold text-amber-700">
+                            · Till {o.validUntil}
+                          </span>
+                        )}
+                      </div>
+                      {o.description && (
+                        <p className="text-xs text-slate-500">{o.description}</p>
+                      )}
+                      <div className="text-[11px] text-slate-400">
+                        {o.showOnLanding ? "Hero: ON" : "Hero: OFF"} •{" "}
+                        {o.showOnPricing ? "Pricing: ON" : "Pricing: OFF"}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busyKey === `toggle-offer-${o._id}`}
+                        onClick={async () => {
+                          await withBusy(
+                            "Updating offer...",
+                            async () => {
+                              const r = await fetch("/api/admin/offers", {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ offerId: o._id, isActive: !o.isActive }),
+                              });
+                              if (r.ok) {
+                                notify("ok", o.isActive ? "Offer paused." : "Offer activated.");
+                                await loadOffers();
+                              } else {
+                                notify("err", "Could not update offer.");
+                              }
+                            },
+                            `toggle-offer-${o._id}`
+                          );
+                        }}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-60 ${
+                          o.isActive
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {busyKey === `toggle-offer-${o._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                        {o.isActive ? "Active" : "Paused"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyKey === `del-offer-${o._id}`}
+                        onClick={async () => {
+                          await withBusy(
+                            "Deleting offer...",
+                            async () => {
+                              const r = await fetch(`/api/admin/offers?offerId=${encodeURIComponent(o._id)}`, {
+                                method: "DELETE",
+                              });
+                              if (r.ok) {
+                                notify("ok", "Offer deleted.");
+                                await loadOffers();
+                              } else {
+                                notify("err", "Could not delete offer.");
+                              }
+                            },
+                            `del-offer-${o._id}`
+                          );
+                        }}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-600 hover:bg-red-50 disabled:opacity-60"
+                        title="Delete offer"
+                      >
+                        {busyKey === `del-offer-${o._id}` ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {offers.length === 0 && (
+                  <div className="rounded-2xl bg-white p-8 text-center text-xs text-slate-500 shadow-xs">
+                    No custom offers added yet. The default March 31 offer stays live until you add or manage offers here.
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

@@ -36,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { TemplateThumbnail } from "@/components/templates/TemplateThumbnail";
+import { LiveTemplateCard } from "@/components/templates/LiveTemplateCard";
 import {
   IsomorphicEyesLoader,
   IsomorphicEyesOverlay,
@@ -706,14 +706,20 @@ export default function PharmacyDashboardPage() {
               </Button>
               <button
                 type="button"
-                onClick={() => {
+                disabled={Boolean(busyKey?.startsWith("delete-med-"))}
+                onClick={async () => {
                   const id = deleteMedTarget.id;
+                  await handleDeleteMedicine(id);
                   setDeleteMedTarget(null);
-                  handleDeleteMedicine(id);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-red-600 px-5 text-xs font-semibold text-white hover:bg-red-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-red-600 px-5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Delete
+                {busyKey?.startsWith("delete-med-") ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                {busyKey?.startsWith("delete-med-") ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
@@ -1327,9 +1333,9 @@ export default function PharmacyDashboardPage() {
           {/* BRANDING (only visible if unlocked by Super Admin) */}
           {tab === "branding" && settings && can("branding:manage") && (
             <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-xs space-y-6">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {BUILT_IN_TEMPLATES.map((tpl) => (
-                  <TemplateThumbnail
+                  <LiveTemplateCard
                     key={tpl.key}
                     template={tpl}
                     selected={settings.templateKey === tpl.key}

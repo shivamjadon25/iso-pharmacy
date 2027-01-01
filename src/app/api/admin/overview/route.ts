@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       Subscription.find({})
         .populate("tenantId", "name slug")
         .sort({ createdAt: -1 })
-        .limit(50)
+        .limit(200)
         .lean(),
       SupportTicket.find({})
         .populate("tenantId", "name slug")
@@ -83,6 +83,43 @@ export async function GET(req: NextRequest) {
         .lean(),
       AuditLog.find({}).sort({ createdAt: -1 }).limit(100).lean(),
     ]);
+
+    // Attach active subscription/plan info to every tenant row for bifurcation & badges
+    const planByKey = new Map(plans.map((p) => [p.key, p]));
+    const subByTenantId = new Map<string, (typeof subscriptions)[number]>();
+    for (const s of subscriptions) {
+      const tid = s.tenantId && typeof s.tenantId === "object" && "_id" in s.tenantId
+        ? String((s.tenantId as { _id: unknown })._id)
+        : String(s.tenantId || "");
+      if (tid && !subByTenantId.has(tid)) {
+        subByTenantId.set(tid, s);
+      }
+    }
+
+    const planBreakdown = { basic: 0, standard: 0, premium: 0 };
+    const enrichedTenants = tenants.map((t) => {
+      const sub = subByTenantId.get(String(t._id));
+      const planKey = sub?.planKey || "basic";
+      if (planKey === "standard") planBreakdown.standard += 1;
+      else if (planKey === "premium") planBreakdown.premium += 1;
+      else planBreakdown.basic += 1;
+
+      const planDoc = planByKey.get(planKey);
+      return {
+        ...t,
+        planKey,
+        planName:
+          planDoc?.name ||
+          (planKey === "standard"
+            ? "Standard"
+            : planKey === "premium"
+            ? "Hospital Pharmacy"
+            : "Basic"),
+        planBadge: planDoc?.badge || "",
+        billingCycle: sub?.billingCycle || "monthly",
+        subscriptionStatus: sub?.status || "active",
+      };
+    });
 
     return NextResponse.json({
       stats: {
@@ -94,8 +131,9 @@ export async function GET(req: NextRequest) {
         openTickets,
         newInquiries,
         totalPublications,
+        planBreakdown,
       },
-      tenants,
+      tenants: enrichedTenants,
       licencesQueue,
       pharmacistsQueue,
       domains,

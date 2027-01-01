@@ -37,6 +37,8 @@ export interface ISubscriptionPlan {
   _id: Types.ObjectId;
   key: string;
   name: string;
+  badge?: string;
+  isFeatured?: boolean;
   description: string;
   monthlyPriceInr: number;
   annualPriceInr: number;
@@ -54,6 +56,8 @@ const SubscriptionPlanSchema = new Schema<ISubscriptionPlan>(
   {
     key: { type: String, required: true, unique: true },
     name: { type: String, required: true },
+    badge: { type: String, default: "" },
+    isFeatured: { type: Boolean, default: false },
     description: { type: String, default: "" },
     monthlyPriceInr: { type: Number, required: true, min: 0 },
     annualPriceInr: { type: Number, required: true, min: 0 },
@@ -353,6 +357,9 @@ export interface IOnboardingInquiry {
   description?: string;
   preferredSubdomain?: string;
   preferredTemplateKey?: string;
+  preferredPlanKey?: "basic" | "standard" | "premium";
+  preferredBillingCycle?: "monthly" | "annual";
+  language?: "en" | "hi";
   // Compliance & registration
   licenceNumber?: string;
   licenceType?: string;
@@ -393,6 +400,9 @@ const OnboardingInquirySchema = new Schema<IOnboardingInquiry>(
     description: { type: String, default: "", trim: true, maxlength: 1500 },
     preferredSubdomain: { type: String, default: "", trim: true, lowercase: true, maxlength: 60 },
     preferredTemplateKey: { type: String, default: "", trim: true, maxlength: 80 },
+    preferredPlanKey: { type: String, enum: ["basic", "standard", "premium"], default: "standard" },
+    preferredBillingCycle: { type: String, enum: ["monthly", "annual"], default: "monthly" },
+    language: { type: String, enum: ["en", "hi"], default: "en" },
     licenceNumber: { type: String, default: "", trim: true, maxlength: 100 },
     licenceType: { type: String, default: "", trim: true, maxlength: 100 },
     licenceHolderName: { type: String, default: "", trim: true, maxlength: 160 },
@@ -425,3 +435,37 @@ export const SupportTicket: Model<ISupportTicket> =
 export const OnboardingInquiry: Model<IOnboardingInquiry> =
   mongoose.models.OnboardingInquiry ||
   mongoose.model<IOnboardingInquiry>("OnboardingInquiry", OnboardingInquirySchema);
+
+export interface ISiteOffer {
+  _id: Types.ObjectId;
+  title: string;
+  badgeText: string;
+  description: string;
+  validUntil: string;
+  ctaLabel: string;
+  ctaHref: string;
+  showOnLanding: boolean;
+  showOnPricing: boolean;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const SiteOfferSchema = new Schema<ISiteOffer>(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 160 },
+    badgeText: { type: String, default: "Limited Offer", trim: true, maxlength: 40 },
+    description: { type: String, default: "", trim: true, maxlength: 300 },
+    validUntil: { type: String, default: "", trim: true, maxlength: 60 },
+    ctaLabel: { type: String, default: "Claim Offer", trim: true, maxlength: 40 },
+    ctaHref: { type: String, default: "/register", trim: true, maxlength: 200 },
+    showOnLanding: { type: Boolean, default: true },
+    showOnPricing: { type: Boolean, default: true },
+    isActive: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+export const SiteOffer: Model<ISiteOffer> =
+  mongoose.models.SiteOffer ||
+  mongoose.model<ISiteOffer>("SiteOffer", SiteOfferSchema);

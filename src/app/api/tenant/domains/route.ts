@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       if (plan && !plan.customDomainAllowed) {
         throw new ApiError(
           403,
-          "Custom domains require the Standard or Premium plan.",
+          "Custom domains require the Standard or Hospital Pharmacy plan.",
           "PLAN_UPGRADE_REQUIRED"
         );
       }

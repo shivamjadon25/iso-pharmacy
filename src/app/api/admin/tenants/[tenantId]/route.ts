@@ -5,6 +5,7 @@ import { requireSuperAdmin } from "@/lib/tenant/context";
 import { brandingSettingsSchema } from "@/lib/validators";
 import { ADMIN_GRANTABLE_OWNER_FEATURES, PERMISSIONS } from "@/lib/constants";
 import { hashPassword } from "@/lib/security/password";
+import { getTenantPlan } from "@/lib/services/plan-guard";
 import { removeDomainFromVercel } from "@/lib/vercel-domains";
 import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http";
 import { recordAuditLog } from "@/lib/audit";
@@ -87,7 +88,7 @@ export async function GET(
     await connectDB();
     const tid = toObjectId(tenantId);
 
-    const [tenant, details, settings, licences, pharmacists, domains, ownerMembers] =
+    const [tenant, details, settings, licences, pharmacists, domains, ownerMembers, plan] =
       await Promise.all([
         Tenant.findById(tid).lean(),
         PharmacyDetails.findOne({ tenantId: tid }).lean(),
@@ -99,6 +100,7 @@ export async function GET(
           .populate("userId", "name email status lastLoginAt")
           .sort({ createdAt: 1 })
           .lean(),
+        getTenantPlan(tenantId),
       ]);
 
     if (!tenant) {
@@ -113,6 +115,7 @@ export async function GET(
 
     return NextResponse.json({
       tenant,
+      plan,
       details,
       settings,
       licences,
@@ -157,6 +160,32 @@ export async function PATCH(
 
     const tenant = await Tenant.findById(tid).lean();
     if (!tenant) throw new ApiError(404, "Pharmacy not found", "NOT_FOUND");
+
+    // Enforce plan restrictions server-side so Basic pharmacies cannot accidentally receive Standard/Hospital features
+    const plan = await getTenantPlan(tenantId);
+    if (
+      data.settings?.templateKey &&
+      plan.allowedTemplateKeys.length > 0 &&
+      plan.planKey === "basic" &&
+      !plan.allowedTemplateKeys.includes(data.settings.templateKey)
+    ) {
+      throw new ApiError(
+        403,
+        `Template "${data.settings.templateKey}" requires the Standard or Hospital Pharmacy plan. Please upgrade this pharmacy's plan first.`,
+        "PLAN_UPGRADE_REQUIRED"
+      );
+    }
+
+    if (
+      data.grantedOwnerFeatureKeys?.includes("domains") &&
+      !plan.customDomainAllowed
+    ) {
+      throw new ApiError(
+        403,
+        `Custom Domain access is not available on the ${plan.name} plan. Upgrade to Standard or Hospital Pharmacy first.`,
+        "PLAN_UPGRADE_REQUIRED"
+      );
+    }
 
     if (data.settings) {
       await TenantSettings.findOneAndUpdate(

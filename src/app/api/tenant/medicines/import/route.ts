@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { connectDB, toObjectId } from "@/lib/db";
 import { requireTenantContext, scopedFilter } from "@/lib/tenant/context";
 import { updateInternalStockAtomic } from "@/lib/services/inventory";
+import { getTenantPlan } from "@/lib/services/plan-guard";
 import { ApiError, handleApiError, verifySameOrigin } from "@/lib/security/http";
 import { recordAuditLog } from "@/lib/audit";
 import { Medicine } from "@/models";
@@ -11,6 +12,16 @@ export async function POST(req: NextRequest) {
   try {
     verifySameOrigin(req);
     const ctx = await requireTenantContext(req, "medicines:import");
+
+    await connectDB();
+    const plan = await getTenantPlan(ctx.activeTenantId);
+    if (!plan.excelAllowed) {
+      throw new ApiError(
+        403,
+        `Excel import requires the Standard or Hospital Pharmacy plan (currently on ${plan.name}).`,
+        "PLAN_UPGRADE_REQUIRED"
+      );
+    }
 
     const formData = await req.formData();
     const file = formData.get("file");

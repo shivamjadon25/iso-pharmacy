@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Store, Building2, ArrowLeft, CheckCircle2, Send, Loader2 } from "lucide-react";
+import { Store, Building2, ArrowLeft, CheckCircle2, Send, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,11 +10,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { OperatingHoursPicker } from "@/components/ui/operating-hours-picker";
 import { MandateTicker } from "@/components/landing/MandateTicker";
-import { TemplateThumbnail } from "@/components/templates/TemplateThumbnail";
-import { BUILT_IN_TEMPLATES } from "@/lib/constants";
+import { LiveTemplateCard } from "@/components/templates/LiveTemplateCard";
+import { BUILT_IN_TEMPLATES, DEFAULT_PLAN_DEFINITIONS } from "@/lib/constants";
+import { formatInr } from "@/lib/utils";
 
 export default function RegisterInquiryPage() {
   const [pharmacyType, setPharmacyType] = useState<"retail" | "hospital">("retail");
+  const [tplFilter, setTplFilter] = useState<"all" | "retail" | "hospital">("all");
+  const [plans, setPlans] = useState<readonly any[]>(DEFAULT_PLAN_DEFINITIONS);
   const [form, setForm] = useState({
     pharmacyName: "",
     legalBusinessName: "",
@@ -32,6 +35,9 @@ export default function RegisterInquiryPage() {
     description: "",
     preferredSubdomain: "",
     preferredTemplateKey: "mediheal-emerald",
+    preferredPlanKey: "standard" as "basic" | "standard" | "premium",
+    preferredBillingCycle: "monthly" as "monthly" | "annual",
+    language: "en" as "en" | "hi",
     licenceNumber: "",
     licenceType: "Form 20 / 21 Retail",
     licenceHolderName: "",
@@ -53,8 +59,21 @@ export default function RegisterInquiryPage() {
   const set = (k: keyof typeof form, v: string | boolean) =>
     setForm((prev) => ({ ...prev, [k]: v }));
 
+  useEffect(() => {
+    fetch("/api/public/plans")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.plans) && d.plans.length > 0) setPlans(d.plans);
+      })
+      .catch(() => {
+        // fallback to defaults
+      });
+  }, []);
+
+  const retailCount = BUILT_IN_TEMPLATES.filter((t) => t.category === "retail").length;
+  const hospitalCount = BUILT_IN_TEMPLATES.filter((t) => t.category === "hospital").length;
   const filteredTemplates = BUILT_IN_TEMPLATES.filter(
-    (t) => t.category === pharmacyType
+    (t) => tplFilter === "all" || t.category === tplFilter
   );
 
   async function handleSubmit(e: React.FormEvent) {
@@ -89,7 +108,7 @@ export default function RegisterInquiryPage() {
     <div className="min-h-screen bg-[#f4fbf9]">
       <MandateTicker />
       <div className="px-4 py-10 sm:py-12">
-        <div className="mx-auto w-full max-w-3xl">
+        <div className="mx-auto w-full max-w-4xl">
         <Link
           href="/"
           className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-[#073431]"
@@ -105,7 +124,7 @@ export default function RegisterInquiryPage() {
           />
         </div>
 
-        <Card className="rounded-3xl border-slate-200/80 shadow-lg shadow-emerald-950/5">
+        <Card className="overflow-hidden rounded-3xl border-slate-200/80 shadow-xl shadow-emerald-950/8">
           {submitted ? (
             <CardContent className="p-8 sm:p-12 text-center space-y-4">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#dff7e7] text-[#176c3f]">
@@ -125,12 +144,15 @@ export default function RegisterInquiryPage() {
             </CardContent>
           ) : (
             <>
-              <CardHeader className="text-center pb-4">
-                <CardTitle className="text-2xl text-[#073431]">
+              <CardHeader className="border-b border-emerald-950/10 bg-gradient-to-br from-[#073431] via-[#0b4541] to-[#073431] px-6 py-8 text-center text-white sm:px-10">
+                <span className="mx-auto inline-flex items-center rounded-full bg-[#dcf5b0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#073431]">
+                  Live in 30 Minutes
+                </span>
+                <CardTitle className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   Launch Your Pharmacy Website
                 </CardTitle>
-                <CardDescription>
-                  Share your details once. Our team creates your complete website and sends your dashboard login. Fields marked * are required.
+                <CardDescription className="mx-auto mt-1.5 max-w-xl text-sm text-emerald-100/80">
+                  Share your details once. Our team builds your complete website in English or Hindi and sends your login credentials.
                 </CardDescription>
               </CardHeader>
 
@@ -175,6 +197,7 @@ export default function RegisterInquiryPage() {
                         onClick={() => {
                           setPharmacyType("hospital");
                           set("preferredTemplateKey", "apex-medcenter");
+                          set("preferredPlanKey", "premium");
                         }}
                         className={`flex flex-col items-start rounded-2xl border-2 p-4 text-left transition-all ${
                           pharmacyType === "hospital"
@@ -333,13 +356,68 @@ export default function RegisterInquiryPage() {
                   </section>
 
                   {/* 5. PREFERRED TEMPLATE */}
-                  <section className="space-y-3 border-t border-slate-100 pt-6">
-                    <h3 className="text-sm font-bold text-[#073431]">
-                      5. Pick Your Preferred Website Design
-                    </h3>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <section className="space-y-4 border-t border-slate-100 pt-6">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#073431]">
+                          5. Pick Your Website Language &amp; Design ({BUILT_IN_TEMPLATES.length} Templates)
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Every template works smoothly on mobile and supports both English &amp; Hindi.
+                        </p>
+                      </div>
+                      <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
+                        {(["all", "retail", "hospital"] as const).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setTplFilter(f)}
+                            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
+                              tplFilter === f
+                                ? "bg-[#073431] text-white"
+                                : "text-slate-600 hover:text-[#073431]"
+                            }`}
+                          >
+                            {f === "all"
+                              ? `All (${BUILT_IN_TEMPLATES.length})`
+                              : f === "retail"
+                              ? `Retail (${retailCount})`
+                              : `Hospital (${hospitalCount})`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Website Language Picker */}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {([
+                        { key: "en", title: "English Website", desc: "All headings, menu & medicine catalogue in English." },
+                        { key: "hi", title: "हिंदी वेबसाइट (Hindi)", desc: "पूरी वेबसाइट, मेन्यू और दवा सूची हिंदी में।" },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => set("language", opt.key)}
+                          className={`flex items-start justify-between rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                            form.language === opt.key
+                              ? "border-[#073431] bg-[#eef7f5]"
+                              : "border-slate-200 bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <div>
+                            <div className="text-sm font-bold text-[#073431]">{opt.title}</div>
+                            <div className="mt-0.5 text-xs text-slate-500">{opt.desc}</div>
+                          </div>
+                          {form.language === opt.key && (
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#073431]" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid max-h-[680px] gap-4 overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-2">
                       {filteredTemplates.map((tpl) => (
-                        <TemplateThumbnail
+                        <LiveTemplateCard
                           key={tpl.key}
                           template={tpl}
                           selected={form.preferredTemplateKey === tpl.key}
@@ -350,6 +428,114 @@ export default function RegisterInquiryPage() {
                     <div className="space-y-1.5 pt-2">
                       <Label>Extra Notes (Optional)</Label>
                       <Textarea value={form.message} onChange={(e) => set("message", e.target.value)} placeholder="Anything else you want us to know?" />
+                    </div>
+                  </section>
+
+                  {/* 6. SELECT PLAN & BILLING CYCLE */}
+                  <section className="space-y-4 border-t border-slate-100 pt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#073431]">
+                          6. Choose Your Plan &amp; Billing
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          All prices are exclusive of 18% GST. Switch to Yearly for <strong>first 3 months free (valid till 31 March 2027 only)</strong>.
+                        </p>
+                      </div>
+
+                      <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-1">
+                        <button
+                          type="button"
+                          onClick={() => set("preferredBillingCycle", "monthly")}
+                          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
+                            form.preferredBillingCycle === "monthly"
+                              ? "bg-[#073431] text-white shadow-xs"
+                              : "text-slate-600 hover:text-[#073431]"
+                          }`}
+                        >
+                          Monthly
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => set("preferredBillingCycle", "annual")}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
+                            form.preferredBillingCycle === "annual"
+                              ? "bg-[#073431] text-white shadow-xs"
+                              : "text-slate-600 hover:text-[#073431]"
+                          }`}
+                        >
+                          Yearly
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              form.preferredBillingCycle === "annual"
+                                ? "bg-amber-400 text-[#073431]"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            3 Mo Free
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-3">
+                      {plans.map((p: any) => {
+                        const isSelected = form.preferredPlanKey === p.key;
+                        const isYearly = form.preferredBillingCycle === "annual";
+                        const price = isYearly ? p.annualPriceInr : p.monthlyPriceInr;
+                        const originalYearly = p.monthlyPriceInr * 12;
+
+                        return (
+                          <button
+                            key={p.key}
+                            type="button"
+                            onClick={() => set("preferredPlanKey", p.key)}
+                            className={`relative flex flex-col items-start rounded-2xl border-2 p-4 text-left transition-all ${
+                              isSelected
+                                ? "border-[#073431] bg-[#eef7f5] shadow-sm"
+                                : "border-slate-200 bg-white hover:border-slate-300"
+                            }`}
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="text-sm font-bold text-[#073431]">{p.name}</span>
+                              {isSelected && (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#073431]" />
+                              )}
+                            </div>
+
+                            {p.badge && (
+                              <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                {p.badge}
+                              </span>
+                            )}
+
+                            {isYearly && (
+                              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                <Sparkles className="h-2.5 w-2.5" /> First 3 Months Free (Till 31 Mar 2027)
+                              </span>
+                            )}
+
+                            <div className="mt-2 flex flex-wrap items-baseline gap-1">
+                              <span className="text-2xl font-extrabold text-[#073431]">
+                                {formatInr(price)}
+                              </span>
+                              <span className="text-[11px] font-medium text-slate-500">
+                                + GST / {isYearly ? "yr" : "mo"}
+                              </span>
+                            </div>
+
+                            {isYearly && originalYearly > price && (
+                              <span className="text-[10px] text-slate-500 line-through">
+                                {formatInr(originalYearly)}
+                              </span>
+                            )}
+
+                            <p className="mt-1.5 text-[11px] leading-snug text-slate-600">
+                              {p.description}
+                            </p>
+                          </button>
+                        );
+                      })}
                     </div>
                   </section>
 

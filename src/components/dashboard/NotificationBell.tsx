@@ -18,14 +18,38 @@ export function NotificationBell({
   hasUnread,
   unreadCount,
   emptyText = "You're all caught up. No notifications.",
+  storageKey = "isopharmacy-cleared-notifs",
 }: {
   items: BellNotificationItem[];
   hasUnread?: boolean;
   unreadCount?: number;
   emptyText?: string;
+  storageKey?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [clearedIds, setClearedIds] = useState<string[]>([]);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) setClearedIds(JSON.parse(saved));
+    } catch {
+      // ignore storage errors
+    }
+  }, [storageKey]);
+
+  const visibleItems = items.filter((item) => !clearedIds.includes(item.id));
+
+  function handleClearAll() {
+    const merged = Array.from(new Set([...clearedIds, ...items.map((i) => i.id)]));
+    setClearedIds(merged);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(merged));
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -37,7 +61,14 @@ export function NotificationBell({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [open]);
 
-  const count = unreadCount ?? (hasUnread ? items.length : 0);
+  const count =
+    visibleItems.length === 0
+      ? 0
+      : unreadCount !== undefined
+      ? Math.min(unreadCount, visibleItems.length)
+      : hasUnread
+      ? visibleItems.length
+      : 0;
 
   return (
     <div ref={ref} className="relative">
@@ -59,21 +90,32 @@ export function NotificationBell({
       {open && (
         <div className="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-100 bg-[#f4fbf9] px-4 py-3">
-            <span className="text-xs font-bold text-[#073431]">
-              Notifications
-            </span>
-            <span className="rounded-full bg-[#073431] px-2 py-0.5 text-[10px] font-semibold text-white">
-              {items.length}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#073431]">
+                Notifications
+              </span>
+              <span className="rounded-full bg-[#073431] px-2 py-0.5 text-[10px] font-semibold text-white">
+                {visibleItems.length}
+              </span>
+            </div>
+            {visibleItems.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors"
+              >
+                Clear all
+              </button>
+            )}
           </div>
 
           <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
-            {items.length === 0 ? (
+            {visibleItems.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-slate-500">
                 {emptyText}
               </div>
             ) : (
-              items.map((item) => {
+              visibleItems.map((item) => {
                 const Icon =
                   item.type === "warning"
                     ? AlertTriangle

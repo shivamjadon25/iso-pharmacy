@@ -3,65 +3,39 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Sparkles } from "lucide-react";
+import { DEFAULT_PLAN_DEFINITIONS } from "@/lib/constants";
 import { formatInr } from "@/lib/utils";
 
-const PLANS = [
-  {
-    key: "basic",
-    name: "Basic",
-    badge: null as string | null,
-    monthlyPrice: 149,
-    yearlyPrice: 1499,
-    description: "Essential UPFSDA-ready website for standalone retail medical shops.",
-    featured: false,
-    features: [
-      "Branded public pharmacy website",
-      "Licence & pharmacist details display",
-      "Separate internal & weekly published stock",
-      "Counter QR code (PNG, SVG & printable A4 PDF)",
-      "Mobile-first responsive design",
-      "Direct WhatsApp & call buttons",
-    ],
-  },
-  {
-    key: "standard",
-    name: "Standard",
-    badge: "Most Picked",
-    monthlyPrice: 249,
-    yearlyPrice: 2499,
-    description: "Complete solution for growing retail pharmacies with custom domain & Excel tools.",
-    featured: true,
-    features: [
-      "Everything in Basic plan",
-      "Choice of all modern website templates",
-      "Custom domain mapping & SSL setup",
-      "Excel bulk import & export",
-      "Publication history & snapshot rollback",
-      "Priority WhatsApp & setup support",
-    ],
-  },
-  {
-    key: "hospital",
-    name: "Hospital Pharmacy",
-    badge: "Hospital Premise",
-    monthlyPrice: 499,
-    yearlyPrice: 4999,
-    description: "Purpose-built for hospital premise & in-patient pharmacies with PTR/PTC disclosures.",
-    featured: false,
-    features: [
-      "Everything in Standard plan",
-      "Hospital-grade institutional templates",
-      "Manufacturer, Brand & Generic disclosures",
-      "Configurable PTR (Hospital) & PTC (Patient) table",
-      "Hospital registration & department info",
-      "Dedicated onboarding & staff access controls",
-    ],
-  },
-];
+export interface PublicPlanItem {
+  key: string;
+  name: string;
+  badge?: string;
+  isFeatured?: boolean;
+  description: string;
+  monthlyPriceInr: number;
+  annualPriceInr: number;
+  features: readonly string[];
+}
 
-export function PricingSection() {
+export function PricingSection({
+  plans,
+  offers = [],
+}: {
+  plans?: readonly PublicPlanItem[];
+  offers?: readonly {
+    _id: string;
+    title: string;
+    badgeText: string;
+    description: string;
+    validUntil: string;
+    showOnPricing?: boolean;
+  }[];
+}) {
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const isYearly = billing === "yearly";
+  const activePlans: readonly PublicPlanItem[] =
+    plans && plans.length > 0 ? plans : DEFAULT_PLAN_DEFINITIONS;
+  const pricingOffers = offers.filter((o) => o.showOnPricing !== false);
 
   return (
     <div>
@@ -115,11 +89,34 @@ export function PricingSection() {
         </div>
       </div>
 
-      <div className="mt-10 grid gap-6 md:grid-cols-3">
-        {PLANS.map((plan) => {
-          const featured = plan.featured;
-          const displayPrice = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
-          const originalYearly = plan.monthlyPrice * 12;
+      {pricingOffers.length > 0 && (
+        <div className="mt-6 flex flex-wrap gap-3">
+          {pricingOffers.map((o) => (
+            <div
+              key={o._id}
+              className="flex flex-1 min-w-[260px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-[#073431] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#dcf5b0]">
+                  {o.badgeText || "Offer"}
+                </span>
+                <span className="font-bold">{o.title}</span>
+              </div>
+              {o.validUntil && (
+                <span className="font-semibold text-amber-800">
+                  Valid till {o.validUntil}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-8 grid gap-6 md:grid-cols-3">
+        {activePlans.map((plan) => {
+          const featured = Boolean(plan.isFeatured || plan.key === "standard");
+          const displayPrice = isYearly ? plan.annualPriceInr : plan.monthlyPriceInr;
+          const originalYearly = plan.monthlyPriceInr * 12;
 
           return (
             <div
@@ -132,7 +129,7 @@ export function PricingSection() {
             >
               {featured && (
                 <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#073431] shadow-sm whitespace-nowrap">
-                  Most Picked
+                  {plan.badge || "Most Picked"}
                 </div>
               )}
 
@@ -154,21 +151,19 @@ export function PricingSection() {
                   {plan.description}
                 </p>
 
-                {/* Free Months Callout (Yearly only) */}
                 {isYearly && (
                   <div
                     className={`mt-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
                       featured
-                        ? "bg-amber-400/20 text-amber-300 border border-amber-400/30"
-                        : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        ? "border border-amber-400/30 bg-amber-400/20 text-amber-300"
+                        : "border border-emerald-200 bg-emerald-50 text-emerald-800"
                     }`}
                   >
                     <Sparkles className="h-3 w-3 shrink-0" />
-                    First 3 Months Free
+                    First 3 Months Free · Till 31 Mar 2027
                   </div>
                 )}
 
-                {/* Price */}
                 <div className={`${isYearly ? "mt-3" : "mt-5"} flex flex-wrap items-baseline gap-2`}>
                   <span className="text-4xl font-bold tracking-tight">
                     {formatInr(displayPrice)}
@@ -182,14 +177,14 @@ export function PricingSection() {
                   </span>
                 </div>
 
-                {isYearly && (
+                {isYearly && originalYearly > displayPrice && (
                   <p
                     className={`mt-1 text-xs ${
                       featured ? "text-emerald-100/70" : "text-slate-500"
                     }`}
                   >
-                    <span className="line-through mr-1.5">{formatInr(originalYearly)}</span>
-                    Annual plan with first 3 months free
+                    <span className="mr-1.5 line-through">{formatInr(originalYearly)}</span>
+                    Annual plan with first 3 months free (valid till 31 March 2027)
                   </p>
                 )}
 
