@@ -346,6 +346,102 @@ export const BUILT_IN_TEMPLATES: TemplateDefinition[] = [
     previewBadge: "Modern Soft",
     layoutStyle: "cyan-wing",
   },
+  {
+    key: "ayurveda-sage",
+    name: "Botanical Sage",
+    category: "retail",
+    description:
+      "Warm organic sage and cream editorial storefront crafted for trusted family pharmacies.",
+    defaultPrimaryColor: "#3f6212",
+    defaultSecondaryColor: "#2b440c",
+    defaultFontFamily: "Georgia",
+    previewBadge: "Warm Botanical",
+    layoutStyle: "curex-editorial",
+  },
+  {
+    key: "sunset-wellness",
+    name: "Coral Wellness",
+    category: "retail",
+    description:
+      "Approachable terracotta-coral retail layout designed for high clarity and local trust.",
+    defaultPrimaryColor: "#c2410c",
+    defaultSecondaryColor: "#9a3412",
+    defaultFontFamily: "Inter",
+    previewBadge: "Warm Retail",
+    layoutStyle: "healkart-bento",
+  },
+  {
+    key: "crimson-express",
+    name: "UrgentCare Crimson",
+    category: "retail",
+    description:
+      "High-visibility crimson header for 24x7 medical stores focused on quick phone and directions.",
+    defaultPrimaryColor: "#991b1b",
+    defaultSecondaryColor: "#7f1d1d",
+    defaultFontFamily: "Inter",
+    previewBadge: "24×7 Express",
+    layoutStyle: "quick-local",
+  },
+  {
+    key: "slate-apothecary",
+    name: "Modern Apothecary",
+    category: "retail",
+    description:
+      "Boutique charcoal-slate aesthetic with generous whitespace and sharp hairline dividers.",
+    defaultPrimaryColor: "#334155",
+    defaultSecondaryColor: "#1e293b",
+    defaultFontFamily: "Georgia",
+    previewBadge: "Boutique Slate",
+    layoutStyle: "swiss-minimal",
+  },
+  {
+    key: "plum-family",
+    name: "Lavender Family",
+    category: "retail",
+    description:
+      "Calm violet-plum pharmacy template suited for maternal, baby, and everyday family care.",
+    defaultPrimaryColor: "#6d28d9",
+    defaultSecondaryColor: "#4c1d95",
+    defaultFontFamily: "Inter",
+    previewBadge: "Family Care",
+    layoutStyle: "split-emerald",
+  },
+  {
+    key: "cobalt-trauma",
+    name: "Apex Trauma Cobalt",
+    category: "hospital",
+    description:
+      "Authoritative cobalt-blue institutional layout built for high-volume trauma & IPD centres.",
+    defaultPrimaryColor: "#1e40af",
+    defaultSecondaryColor: "#172554",
+    defaultFontFamily: "Inter",
+    previewBadge: "Trauma & IPD",
+    layoutStyle: "clinical-blue",
+  },
+  {
+    key: "forest-research",
+    name: "MedResearch Forest",
+    category: "hospital",
+    description:
+      "Deep pine-teal academic medical college pharmacy layout with structured disclosure tables.",
+    defaultPrimaryColor: "#115e59",
+    defaultSecondaryColor: "#134e4a",
+    defaultFontFamily: "Inter",
+    previewBadge: "Medical College",
+    layoutStyle: "apex-medcenter",
+  },
+  {
+    key: "charcoal-surg",
+    name: "MetroSurg Charcoal",
+    category: "hospital",
+    description:
+      "Crisp obsidian and steel-blue hospital dispensary theme with strong contrast and clear PTR/PTC.",
+    defaultPrimaryColor: "#1f2937",
+    defaultSecondaryColor: "#030712",
+    defaultFontFamily: "Inter",
+    previewBadge: "Surgical Centre",
+    layoutStyle: "dark-institutional",
+  },
 ];
 
 export const COLOR_PRESETS = [

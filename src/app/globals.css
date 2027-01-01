@@ -116,3 +116,23 @@ body {
 .iso-marquee:hover {
   animation-play-state: paused;
 }
+
+@keyframes isoTemplatesSlide {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.iso-templates-track {
+  display: flex;
+  width: max-content;
+  gap: 1.5rem;
+  animation: isoTemplatesSlide 65s linear infinite;
+}
+
+.iso-templates-track:hover {
+  animation-play-state: paused;
+}

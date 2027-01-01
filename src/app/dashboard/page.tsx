@@ -528,6 +528,12 @@ export default function PharmacyDashboardPage() {
           aboutContent: settings.aboutContent,
           primaryColor: settings.primaryColor,
           secondaryColor: settings.secondaryColor,
+          language: settings.language === "hi" ? "hi" : "en",
+          ownerDisplayName: settings.ownerDisplayName || "",
+          ownerPhotoUrl: settings.ownerPhotoUrl || null,
+          shopPhotoUrls: Array.isArray(settings.shopPhotoUrls)
+            ? settings.shopPhotoUrls.filter(Boolean).slice(0, 6)
+            : [],
           showMedicinePrices: settings.showMedicinePrices,
           showStockAvailability: settings.showStockAvailability,
           hospitalVisiblePriceFields: settings.hospitalVisiblePriceFields,
@@ -1346,8 +1352,38 @@ export default function PharmacyDashboardPage() {
                 ))}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label>Website Language</Label>
+                  <select
+                    value={settings.language === "hi" ? "hi" : "en"}
+                    onChange={(e) => setSettings({ ...settings, language: e.target.value })}
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिंदी (Hindi - Complete Website)</option>
+                  </select>
+                </div>
                 <div className="space-y-1"><Label>Website Title</Label><Input value={settings.websiteTitle || ""} onChange={(e) => setSettings({ ...settings, websiteTitle: e.target.value })} /></div>
                 <div className="space-y-1"><Label>Primary Color</Label><Input value={settings.primaryColor || ""} onChange={(e) => setSettings({ ...settings, primaryColor: e.target.value })} /></div>
+                <div className="space-y-1"><Label>Owner Photo URL</Label><Input value={settings.ownerPhotoUrl || ""} onChange={(e) => setSettings({ ...settings, ownerPhotoUrl: e.target.value })} placeholder="https://..." /></div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label>Medical Shop Photos (URLs, one per line, max 6)</Label>
+                  <Textarea
+                    rows={3}
+                    value={(settings.shopPhotoUrls || []).join("\n")}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        shopPhotoUrls: e.target.value
+                          .split(/\r?\n/)
+                          .map((line) => line.trim())
+                          .filter(Boolean)
+                          .slice(0, 6),
+                      })
+                    }
+                    placeholder={"https://example.com/shop-front.jpg\nhttps://example.com/counter.jpg"}
+                  />
+                </div>
                 <div className="space-y-1 sm:col-span-2"><Label>Hero Headline</Label><Input value={settings.heroHeadline || ""} onChange={(e) => setSettings({ ...settings, heroHeadline: e.target.value })} /></div>
                 <div className="space-y-1 sm:col-span-2"><Label>About</Label><Textarea value={settings.aboutContent || ""} onChange={(e) => setSettings({ ...settings, aboutContent: e.target.value })} /></div>
               </div>

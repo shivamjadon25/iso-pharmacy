@@ -23,7 +23,7 @@ export async function getPublicSiteData(slug: string, opts?: {
     await Promise.all([
       PharmacyDetails.findOne({ tenantId: tenant._id })
         .select(
-          "pharmacyName legalBusinessName email phone whatsappNumber addressLine1 addressLine2 city district state pinCode googleMapsUrl googleMapsEmbedUrl description operatingHours hospitalName hospitalAddress hospitalRegistrationDetails hospitalDepartment hospitalComplianceFields"
+          "pharmacyName legalBusinessName ownerName email phone whatsappNumber addressLine1 addressLine2 city district state pinCode googleMapsUrl googleMapsEmbedUrl description operatingHours hospitalName hospitalAddress hospitalRegistrationDetails hospitalDepartment hospitalComplianceFields"
         )
         .lean(),
       TenantSettings.findOne({ tenantId: tenant._id }).lean(),

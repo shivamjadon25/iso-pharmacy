@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Globe,
   SlidersHorizontal,
-  FileText,
 } from "lucide-react";
 import {
   DashboardShowcase,
@@ -87,17 +86,29 @@ export default function HomePage() {
               Modern websites &amp; stock portals for pharmacies.
             </h1>
 
-            <div className="iso-fade-2 mt-5 flex justify-center">
+            <div className="iso-fade-2 mt-6 flex justify-center">
               <Link
                 href="/mandate"
-                className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-950 shadow-xs transition-colors hover:bg-amber-100 sm:text-sm"
+                className="group inline-flex max-w-2xl flex-col items-center gap-2 rounded-2xl border-2 border-amber-400/90 bg-gradient-to-r from-amber-50 via-white to-amber-50 px-5 py-3.5 text-center shadow-md shadow-amber-900/5 transition-all hover:-translate-y-0.5 hover:border-amber-500 hover:shadow-lg sm:flex-row sm:gap-4 sm:text-left"
               >
-                <FileText className="h-4 w-4 shrink-0 text-amber-700" />
-                <span>
-                  UPFSDA Mandate · Date: <strong>01/10/2026</strong> · Letter No.{" "}
-                  <strong>एफ0एस0डी0ए0/आ0कै0/2026-27/838</strong>
-                </span>
-                <span className="inline-flex items-center gap-0.5 font-bold text-[#073431] underline underline-offset-2">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+                  </span>
+                  <span className="rounded-full bg-[#073431] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 whitespace-nowrap">
+                    UP Govt. Mandate · 01 Oct 2026
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-[#073431] sm:text-sm leading-snug">
+                    Every pharmacy in UP is now directed to have a public website &amp; QR code.
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    UPFSDA Order No. 838 · Licence, pharmacist, weekly stock &amp; hospital pricing
+                  </p>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-[#073431] transition-colors group-hover:bg-amber-300">
                   Read Order <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </Link>

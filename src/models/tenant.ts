@@ -133,6 +133,12 @@ export interface ITenantSettings {
   primaryColor: string;
   secondaryColor: string;
   fontFamily: string;
+  language: "en" | "hi";
+  ownerDisplayName?: string;
+  ownerPhotoUrl?: string | null;
+  showOwnerSection: boolean;
+  shopPhotoUrls: string[];
+  showShopGallery: boolean;
   showLicenceSection: boolean;
   showPharmacistSection: boolean;
   showMedicinePrices: boolean;
@@ -193,6 +199,12 @@ const TenantSettingsSchema = new Schema<ITenantSettings>(
     primaryColor: { type: String, default: "#047857" },
     secondaryColor: { type: String, default: "#065f46" },
     fontFamily: { type: String, default: "Inter" },
+    language: { type: String, enum: ["en", "hi"], default: "en" },
+    ownerDisplayName: { type: String, default: "" },
+    ownerPhotoUrl: { type: String, default: null },
+    showOwnerSection: { type: Boolean, default: true },
+    shopPhotoUrls: { type: [String], default: [] },
+    showShopGallery: { type: Boolean, default: true },
     showLicenceSection: { type: Boolean, default: true },
     showPharmacistSection: { type: Boolean, default: true },
     showMedicinePrices: { type: Boolean, default: true },

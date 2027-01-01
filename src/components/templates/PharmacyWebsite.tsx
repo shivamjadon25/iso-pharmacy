@@ -24,6 +24,7 @@ import {
 } from "@/components/templates/PublicCatalogue";
 import { SiteHeader } from "@/components/templates/SiteHeader";
 import { BUILT_IN_TEMPLATES, MANDATORY_DISCLAIMER } from "@/lib/constants";
+import { getSiteStrings } from "@/lib/i18n/site-strings";
 import { formatInr, safeExternalUrl, safeHexColor } from "@/lib/utils";
 
 export interface PublicSitePayload {
@@ -48,6 +49,7 @@ export interface PublicSitePayload {
     district?: string;
     state?: string;
     pinCode?: string;
+    ownerName?: string;
     googleMapsUrl?: string;
     googleMapsEmbedUrl?: string;
     description?: string;
@@ -69,6 +71,12 @@ export interface PublicSitePayload {
     primaryColor?: string;
     secondaryColor?: string;
     fontFamily?: string;
+    language?: "en" | "hi";
+    ownerDisplayName?: string;
+    ownerPhotoUrl?: string | null;
+    showOwnerSection?: boolean;
+    shopPhotoUrls?: string[];
+    showShopGallery?: boolean;
     showLicenceSection?: boolean;
     showPharmacistSection?: boolean;
     showMedicinePrices?: boolean;
@@ -194,6 +202,17 @@ export function PharmacyWebsite({
     layout === "apex-medcenter";
   const showFaq =
     layout === "healkart-bento" || layout === "apex-medcenter";
+  const lang = settings?.language === "hi" ? "hi" : "en";
+  const t = getSiteStrings(lang);
+  const ownerPhoto = safeExternalUrl(settings?.ownerPhotoUrl || undefined);
+  const ownerName = settings?.ownerDisplayName || details?.ownerName || "";
+  const showOwner =
+    settings?.showOwnerSection !== false && Boolean(ownerPhoto);
+  const shopPhotos = (settings?.shopPhotoUrls || [])
+    .map((u) => safeExternalUrl(u))
+    .filter((u): u is string => Boolean(u));
+  const showGallery =
+    settings?.showShopGallery !== false && shopPhotos.length > 0;
 
   return (
     <div style={{ fontFamily }} className="min-h-screen bg-[#f8fafc] text-slate-900">
@@ -204,8 +223,8 @@ export function PharmacyWebsite({
           details?.city
             ? `${details.city}, ${details.state || "UP"}`
             : isHospital
-            ? "Hospital Pharmacy"
-            : "Retail Medical Shop"
+            ? t.hero.hospitalBadge
+            : t.hero.retailBadge
         }
         logoUrl={settings?.logoUrl}
         primary={primary}
@@ -214,6 +233,8 @@ export function PharmacyWebsite({
         layout={layout}
         isDarkHeader={isDarkHeader}
         isSharp={isSharp}
+        language={lang}
+        hasGallery={showGallery}
       />
 
       {/* ================= FLAGSHIP 1: MEDIHEAL EMERALD (Ref #1) ================= */}
@@ -690,44 +711,117 @@ export function PharmacyWebsite({
         isHospital={isHospital}
         hospitalVisibleFields={settings?.hospitalVisiblePriceFields || []}
         previewOnly={previewOnly}
+        language={lang}
       />
 
-      {/* About & Operating Hours */}
+      {/* About, Owner Portrait & Operating Hours */}
       <section id="about" className="border-t border-slate-200 bg-white py-12 md:py-16">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-2">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">About {name}</h2>
-            <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-slate-600">
-              {settings?.aboutContent ||
-                details?.description ||
-                "We provide reliable pharmacy information and regularly published medicine availability updates for our patients and community."}
-            </p>
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 md:grid-cols-12 items-start">
+          <div className={showOwner ? "md:col-span-4" : "md:col-span-6"}>
+            {showOwner ? (
+              <div className={`overflow-hidden border border-slate-200 bg-slate-50 ${cardRadius}`}>
+                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                  <img
+                    src={ownerPhoto!}
+                    alt={ownerName || name}
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div className="p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: primary }}>
+                    {t.sections.ownerTitle}
+                  </div>
+                  {ownerName && (
+                    <div className="mt-0.5 text-base font-bold text-slate-900">
+                      {ownerName}
+                    </div>
+                  )}
+                  <div className="text-xs text-slate-500">{t.sections.ownerRole}</div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900">{t.sections.about}</h2>
+                <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                  {settings?.aboutContent || details?.description || t.sections.aboutFallback}
+                </p>
+              </div>
+            )}
           </div>
-          <div className={`border border-slate-200 bg-slate-50 p-6 ${cardRadius}`}>
+
+          {showOwner && (
+            <div className="md:col-span-4">
+              <h2 className="text-2xl font-bold text-slate-900">{t.sections.about}</h2>
+              <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                {settings?.aboutContent || details?.description || t.sections.aboutFallback}
+              </p>
+            </div>
+          )}
+
+          <div className={`${showOwner ? "md:col-span-4" : "md:col-span-6"} border border-slate-200 bg-slate-50 p-6 ${cardRadius}`}>
             <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <Clock className="h-4 w-4" style={{ color: primary }} /> Operating Hours
+              <Clock className="h-4 w-4" style={{ color: primary }} /> {t.sections.hours}
             </h3>
             <dl className="mt-4 space-y-2 text-sm">
               {(details?.operatingHours || []).map((row) => (
                 <div key={row.day} className="flex items-center justify-between border-b border-slate-200/70 pb-1.5 last:border-0">
-                  <dt className="text-slate-600">{row.day}</dt>
-                  <dd className="font-medium text-slate-900">{row.closed ? "Closed" : `${row.open} – ${row.close}`}</dd>
+                  <dt className="text-slate-600">{t.days[row.day] || row.day}</dt>
+                  <dd className="font-medium text-slate-900">
+                    {row.closed ? t.sections.closed : `${row.open} - ${row.close}`}
+                  </dd>
                 </div>
               ))}
               {(!details?.operatingHours || details.operatingHours.length === 0) && (
-                <p className="text-slate-500">Contact pharmacy for operating hours.</p>
+                <p className="text-slate-500">{t.sections.noHours}</p>
               )}
             </dl>
           </div>
         </div>
       </section>
 
+      {/* Integrated Medical Shop Photos Gallery */}
+      {showGallery && (
+        <section id="gallery" className="border-t border-slate-200 bg-slate-50 py-12 md:py-16">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-slate-900">{t.sections.galleryTitle}</h2>
+              <p className="mt-1 text-sm text-slate-500">{t.sections.gallerySubtitle}</p>
+            </div>
+            <div
+              className={`grid gap-4 ${
+                shopPhotos.length === 1
+                  ? "grid-cols-1"
+                  : shopPhotos.length === 2
+                  ? "sm:grid-cols-2"
+                  : "sm:grid-cols-2 lg:grid-cols-3"
+              }`}
+            >
+              {shopPhotos.map((src, idx) => (
+                <div
+                  key={`${src}-${idx}`}
+                  className={`group overflow-hidden border border-slate-200 bg-white shadow-xs ${cardRadius}`}
+                >
+                  <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                    <img
+                      src={src}
+                      alt={`${name} photo ${idx + 1}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* FAQ Accordion (HealKart Bento & Apex MedCenter) */}
       {showFaq && (
         <section className="border-t border-slate-200 bg-slate-50 py-12 md:py-16">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <h2 className="text-center text-2xl font-bold text-slate-900">
-              Frequently Asked Questions
+              {t.sections.faqTitle}
             </h2>
             <div className="mt-6 space-y-2.5">
               {PUBLIC_FAQS.map((item) => (
@@ -752,18 +846,22 @@ export function PharmacyWebsite({
         (licences.length > 0 || pharmacists.length > 0) && (
           <section id="compliance" className="border-t border-slate-200 bg-slate-50 py-12 md:py-16">
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <h2 className="text-2xl font-bold text-slate-900">Pharmacy &amp; Registration Details</h2>
+              <h2 className="text-2xl font-bold text-slate-900">
+                {lang === "hi" ? "फार्मेसी एवं पंजीकरण विवरण" : "Pharmacy & Registration Details"}
+              </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Platform review status does not constitute government approval or certification.
+                {lang === "hi"
+                  ? "प्लेटफ़ॉर्म समीक्षा सरकारी अनुमोदन या प्रमाणन नहीं है।"
+                  : "Platform review status does not constitute government approval or certification."}
               </p>
               <div className="mt-6 grid gap-6 md:grid-cols-2">
                 {settings?.showLicenceSection !== false && licences.length > 0 && (
                   <div className={`border border-slate-200 bg-white p-6 ${cardRadius}`}>
-                    <h3 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck className="h-4 w-4" style={{ color: primary }} /> Drug Licence</h3>
+                    <h3 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck className="h-4 w-4" style={{ color: primary }} /> {t.sections.licenceTitle}</h3>
                     <div className="mt-4 space-y-3">
                       {licences.map((lic) => (
                         <div key={lic.licenceNumber} className="rounded-lg bg-slate-50 p-3 text-sm">
-                          <div className="flex justify-between gap-2"><strong>{lic.licenceNumber}</strong><Badge variant="outline">{VERIFICATION_LABEL[lic.verificationStatus] || lic.verificationStatus}</Badge></div>
+                          <div className="flex justify-between gap-2"><strong>{lic.licenceNumber}</strong><Badge variant="outline">{t.verification[lic.verificationStatus] || VERIFICATION_LABEL[lic.verificationStatus] || lic.verificationStatus}</Badge></div>
                           <div className="text-xs text-slate-600 mt-1">{lic.licenceType} • {lic.holderName}</div>
                         </div>
                       ))}
@@ -772,12 +870,12 @@ export function PharmacyWebsite({
                 )}
                 {settings?.showPharmacistSection !== false && pharmacists.length > 0 && (
                   <div className={`border border-slate-200 bg-white p-6 ${cardRadius}`}>
-                    <h3 className="flex items-center gap-2 text-base font-semibold"><UserCheck className="h-4 w-4" style={{ color: primary }} /> Responsible Pharmacist</h3>
+                    <h3 className="flex items-center gap-2 text-base font-semibold"><UserCheck className="h-4 w-4" style={{ color: primary }} /> {t.sections.pharmacistTitle}</h3>
                     <div className="mt-4 space-y-3">
                       {pharmacists.map((ph) => (
                         <div key={ph.registrationNumber} className="rounded-lg bg-slate-50 p-3 text-sm">
-                          <div className="flex justify-between gap-2"><strong>{ph.fullName}</strong><Badge variant="outline">{VERIFICATION_LABEL[ph.verificationStatus] || ph.verificationStatus}</Badge></div>
-                          <div className="text-xs text-slate-600 mt-1">Reg. No.: {ph.registrationNumber}</div>
+                          <div className="flex justify-between gap-2"><strong>{ph.fullName}</strong><Badge variant="outline">{t.verification[ph.verificationStatus] || VERIFICATION_LABEL[ph.verificationStatus] || ph.verificationStatus}</Badge></div>
+                          <div className="text-xs text-slate-600 mt-1">{t.sections.regNo}: {ph.registrationNumber}</div>
                         </div>
                       ))}
                     </div>
@@ -792,16 +890,16 @@ export function PharmacyWebsite({
       <section id="contact" className="border-t border-slate-200 bg-white py-12 md:py-16">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 md:grid-cols-2">
           <div className="space-y-4 text-sm text-slate-700">
-            <h2 className="text-2xl font-bold text-slate-900">Visit &amp; Contact Us</h2>
+            <h2 className="text-2xl font-bold text-slate-900">{t.sections.contactTitle}</h2>
             {fullAddress && (
               <div className="flex items-start gap-3">
                 <MapPin className="mt-0.5 h-5 w-5 shrink-0" style={{ color: primary }} />
                 <div>
-                  <div className="font-semibold text-slate-900">Address</div>
+                  <div className="font-semibold text-slate-900">{t.sections.addressLabel}</div>
                   <p className="text-slate-600">{fullAddress}</p>
                   {mapsUrl && (
                     <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium hover:underline" style={{ color: primary }}>
-                      Open in Google Maps <ExternalLink className="h-3 w-3" />
+                      {t.sections.openMaps} <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
@@ -811,7 +909,7 @@ export function PharmacyWebsite({
               <div className="flex items-start gap-3">
                 <Phone className="mt-0.5 h-5 w-5 shrink-0" style={{ color: primary }} />
                 <div>
-                  <div className="font-semibold text-slate-900">Phone</div>
+                  <div className="font-semibold text-slate-900">{t.sections.phoneLabel}</div>
                   <a href={`tel:${phone}`} className="text-slate-600 hover:underline">{phone}</a>
                 </div>
               </div>
@@ -830,13 +928,13 @@ export function PharmacyWebsite({
           <div className="flex flex-col justify-between gap-4 md:flex-row">
             <div className="text-base font-bold text-white">{name}</div>
             <div className="flex flex-wrap gap-6 text-xs">
-              <a href="#catalogue" className="hover:text-white">Catalogue</a>
-              <a href="#compliance" className="hover:text-white">Registration</a>
-              <a href="#contact" className="hover:text-white">Contact</a>
+              <a href="#catalogue" className="hover:text-white">{t.nav.catalogue}</a>
+              <a href="#compliance" className="hover:text-white">{t.nav.licences}</a>
+              <a href="#contact" className="hover:text-white">{t.nav.contact}</a>
             </div>
           </div>
           <p className="mt-6 border-t border-slate-800 pt-5 text-xs leading-relaxed">
-            {MANDATORY_DISCLAIMER}
+            {lang === "hi" ? t.footer.disclaimerBody : MANDATORY_DISCLAIMER}
           </p>
         </div>
       </footer>

@@ -357,9 +357,13 @@ export function DashboardShowcase() {
 
 export function TemplateGallerySection() {
   const [filter, setFilter] = useState<"all" | "retail" | "hospital">("all");
+  const retailCount = BUILT_IN_TEMPLATES.filter((t) => t.category === "retail").length;
+  const hospitalCount = BUILT_IN_TEMPLATES.filter((t) => t.category === "hospital").length;
   const visible = BUILT_IN_TEMPLATES.filter(
     (tpl) => filter === "all" || tpl.category === filter
   );
+  // Duplicate array so the horizontal infinite slider loops seamlessly
+  const slidingItems = [...visible, ...visible];
 
   return (
     <div className="space-y-8">
@@ -369,10 +373,10 @@ export function TemplateGallerySection() {
             Template Library
           </span>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#073431] sm:text-4xl">
-            12 Modern, Mobile-First Designs
+            {BUILT_IN_TEMPLATES.length} Modern, Mobile-First Designs
           </h2>
           <p className="mt-2 max-w-xl text-sm text-slate-600">
-            Real live previews rendered with sample medicines, operating hours, licence details, and direct contact actions.
+            Auto-sliding previews in English &amp; Hindi with integrated owner portraits, shop photo galleries, and published stock catalogues. Hover any template to pause.
           </p>
         </div>
 
@@ -388,16 +392,31 @@ export function TemplateGallerySection() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {f === "all" ? "All (12)" : f === "retail" ? "Retail (6)" : "Hospital (6)"}
+              {f === "all"
+                ? `All (${BUILT_IN_TEMPLATES.length})`
+                : f === "retail"
+                ? `Retail (${retailCount})`
+                : `Hospital (${hospitalCount})`}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map((tpl) => (
-          <LiveTemplateCard key={tpl.key} template={tpl} />
-        ))}
+      {/* Horizontal Auto-Sliding Carousel */}
+      <div className="relative -mx-4 overflow-hidden px-4 sm:-mx-6 sm:px-6">
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-white to-transparent sm:w-16" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent sm:w-16" />
+
+        <div key={filter} className="iso-templates-track py-2">
+          {slidingItems.map((tpl, idx) => (
+            <div
+              key={`${tpl.key}-${idx}`}
+              className="w-[310px] shrink-0 sm:w-[350px]"
+            >
+              <LiveTemplateCard template={tpl} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

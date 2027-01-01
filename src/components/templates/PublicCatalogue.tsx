@@ -5,6 +5,7 @@ import { Search, AlertTriangle, Package, Clock, ChevronLeft, ChevronRight } from
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getSiteStrings, type SiteLanguage } from "@/lib/i18n/site-strings";
 import { formatDateTime, formatInr } from "@/lib/utils";
 
 export interface PublicCatalogueItem {
@@ -60,6 +61,7 @@ export function PublicCatalogue({
   isHospital = false,
   hospitalVisibleFields = [],
   previewOnly = false,
+  language = "en",
 }: {
   slug: string;
   initialData: PublicCatalogueData;
@@ -69,7 +71,18 @@ export function PublicCatalogue({
   isHospital?: boolean;
   hospitalVisibleFields?: string[];
   previewOnly?: boolean;
+  language?: SiteLanguage;
 }) {
+  const t = getSiteStrings(language);
+  const localizedAvailability: Record<
+    PublicCatalogueItem["availability"],
+    { label: string; variant: "default" | "warning" | "destructive" | "info" }
+  > = {
+    in_stock: { label: t.catalogue.inStock, variant: "default" },
+    low_stock: { label: t.catalogue.lowStock, variant: "warning" },
+    out_of_stock: { label: t.catalogue.outOfStock, variant: "destructive" },
+    on_request: { label: t.catalogue.onRequest, variant: "info" },
+  };
   const [data, setData] = useState<PublicCatalogueData>(initialData);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
@@ -121,24 +134,24 @@ export function PublicCatalogue({
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Published Medicine Catalogue
+              {t.catalogue.title}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Availability shown below is last updated as of the date listed. Please call to confirm live counter stock.
+              {t.catalogue.disclaimer}
             </p>
           </div>
           {data.publication ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm">
               <Clock className="h-3.5 w-3.5 text-slate-500" />
               <span>
-                Last updated:{" "}
+                {t.catalogue.lastUpdated}:{" "}
                 <strong className="font-semibold" suppressHydrationWarning>
                   {formatDateTime(data.publication.publishedAt)}
                 </strong>
               </span>
             </div>
           ) : (
-            <Badge variant="warning">No stock published yet</Badge>
+            <Badge variant="warning">{t.catalogue.notPublishedYet}</Badge>
           )}
         </div>
 
@@ -164,9 +177,9 @@ export function PublicCatalogue({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search medicine name, generic salt, brand, or manufacturer..."
+              placeholder={t.catalogue.searchPlaceholder}
               className="pl-9"
-              aria-label="Search medicines"
+              aria-label={t.catalogue.searchPlaceholder}
             />
           </div>
           <select
@@ -176,9 +189,9 @@ export function PublicCatalogue({
               setPage(1);
             }}
             className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2"
-            aria-label="Filter by category"
+            aria-label={t.catalogue.allCategories}
           >
-            <option value="all">All Categories</option>
+            <option value="all">{t.catalogue.allCategories}</option>
             {data.categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -201,9 +214,7 @@ export function PublicCatalogue({
           <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
             <Package className="mx-auto h-10 w-10 text-slate-300" />
             <h3 className="mt-3 text-base font-semibold text-slate-800">
-              {data.publication
-                ? "No matching medicines found"
-                : "Medicine catalogue awaiting first publication"}
+              {data.publication ? t.catalogue.noResults : t.catalogue.notPublishedYet}
             </h3>
             <p className="mt-1 text-sm text-slate-500">
               {data.publication
@@ -214,7 +225,9 @@ export function PublicCatalogue({
         ) : (
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {data.items.map((item, idx) => {
-              const meta = AVAILABILITY_META[item.availability] || AVAILABILITY_META.on_request;
+              const meta =
+                localizedAvailability[item.availability] ||
+                localizedAvailability.on_request;
               return (
                 <article
                   key={item._id || `${item.name}-${idx}`}
@@ -300,7 +313,7 @@ export function PublicCatalogue({
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <ChevronLeft className="h-4 w-4" /> Prev
+                {t.catalogue.prev}
               </Button>
               <Button
                 variant="outline"
@@ -308,7 +321,7 @@ export function PublicCatalogue({
                 disabled={page >= data.totalPages}
                 onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
               >
-                Next <ChevronRight className="h-4 w-4" />
+                {t.catalogue.next} <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import { Phone, MessageCircle, Menu, X } from "lucide-react";
-
-const NAV_ITEMS = [
-  { id: "catalogue", label: "Medicines" },
-  { id: "about", label: "About" },
-  { id: "compliance", label: "Registration" },
-  { id: "contact", label: "Contact" },
-] as const;
+import { getSiteStrings, type SiteLanguage } from "@/lib/i18n/site-strings";
 
 export function SiteHeader({
   name,
@@ -20,6 +14,8 @@ export function SiteHeader({
   layout,
   isDarkHeader,
   isSharp,
+  language = "en",
+  hasGallery = false,
 }: {
   name: string;
   subtitle: string;
@@ -30,7 +26,17 @@ export function SiteHeader({
   layout: string;
   isDarkHeader: boolean;
   isSharp: boolean;
+  language?: SiteLanguage;
+  hasGallery?: boolean;
 }) {
+  const t = getSiteStrings(language);
+  const NAV_ITEMS = [
+    { id: "catalogue", label: t.nav.catalogue },
+    { id: "about", label: t.nav.about },
+    ...(hasGallery ? [{ id: "gallery", label: t.nav.gallery }] : []),
+    { id: "compliance", label: t.nav.licences },
+    { id: "contact", label: t.nav.contact },
+  ];
   const [activeId, setActiveId] = useState<string>("");
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -170,7 +176,7 @@ export function SiteHeader({
               }`}
             >
               <Phone className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Call</span>
+              <span className="hidden sm:inline">{t.nav.call}</span>
             </a>
           )}
           {whatsapp && (
@@ -182,7 +188,7 @@ export function SiteHeader({
               style={{ backgroundColor: ctaBg, color: ctaColor }}
             >
               <MessageCircle className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">WhatsApp</span>
+              <span className="hidden sm:inline">{t.nav.whatsapp}</span>
             </a>
           )}
           <button

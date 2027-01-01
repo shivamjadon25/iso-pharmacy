@@ -327,6 +327,14 @@ export default function SuperAdminPage() {
             primaryColor: tenantEditor.settings.primaryColor,
             secondaryColor: tenantEditor.settings.secondaryColor,
             fontFamily: tenantEditor.settings.fontFamily || "Inter",
+            language: tenantEditor.settings.language === "hi" ? "hi" : "en",
+            ownerDisplayName: tenantEditor.settings.ownerDisplayName || "",
+            ownerPhotoUrl: tenantEditor.settings.ownerPhotoUrl || null,
+            showOwnerSection: tenantEditor.settings.showOwnerSection !== false,
+            shopPhotoUrls: Array.isArray(tenantEditor.settings.shopPhotoUrls)
+              ? tenantEditor.settings.shopPhotoUrls.filter(Boolean).slice(0, 6)
+              : [],
+            showShopGallery: tenantEditor.settings.showShopGallery !== false,
             showLicenceSection: Boolean(tenantEditor.settings.showLicenceSection),
             showPharmacistSection: Boolean(tenantEditor.settings.showPharmacistSection),
             showMedicinePrices: Boolean(tenantEditor.settings.showMedicinePrices),
@@ -1679,16 +1687,60 @@ export default function SuperAdminPage() {
                       </div>
 
                       <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label>Website Language</Label>
+                          <select
+                            value={tenantEditor.settings.language === "hi" ? "hi" : "en"}
+                            onChange={(e) =>
+                              setTenantEditor({
+                                ...tenantEditor,
+                                settings: {
+                                  ...tenantEditor.settings,
+                                  language: e.target.value as "en" | "hi",
+                                },
+                              })
+                            }
+                            className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                          >
+                            <option value="en">English</option>
+                            <option value="hi">हिंदी (Hindi - Complete Website)</option>
+                          </select>
+                        </div>
                         <div className="space-y-1.5"><Label>Website Title</Label><Input value={tenantEditor.settings.websiteTitle || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, websiteTitle: e.target.value } })} /></div>
                         <div className="space-y-1.5"><Label>Primary Color (Hex)</Label><Input value={tenantEditor.settings.primaryColor || "#216a52"} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, primaryColor: e.target.value } })} /></div>
                         <div className="space-y-1.5"><Label>Logo URL</Label><Input value={tenantEditor.settings.logoUrl || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, logoUrl: e.target.value } })} placeholder="https://..." /></div>
                         <div className="space-y-1.5"><Label>Hero Image URL</Label><Input value={tenantEditor.settings.heroImageUrl || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, heroImageUrl: e.target.value } })} placeholder="https://..." /></div>
+                        <div className="space-y-1.5"><Label>Owner Display Name</Label><Input value={tenantEditor.settings.ownerDisplayName || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, ownerDisplayName: e.target.value } })} placeholder="Owner name on website" /></div>
+                        <div className="space-y-1.5"><Label>Owner Photo URL</Label><Input value={tenantEditor.settings.ownerPhotoUrl || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, ownerPhotoUrl: e.target.value } })} placeholder="https://..." /></div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label>Medical Shop Photos (URLs, one per line, max 6)</Label>
+                          <Textarea
+                            rows={3}
+                            value={(tenantEditor.settings.shopPhotoUrls || []).join("\n")}
+                            onChange={(e) =>
+                              setTenantEditor({
+                                ...tenantEditor,
+                                settings: {
+                                  ...tenantEditor.settings,
+                                  shopPhotoUrls: e.target.value
+                                    .split(/\r?\n/)
+                                    .map((line) => line.trim())
+                                    .filter(Boolean)
+                                    .slice(0, 6),
+                                },
+                              })
+                            }
+                            placeholder={"https://example.com/shop-front.jpg\nhttps://example.com/counter.jpg"}
+                          />
+                        </div>
                         <div className="space-y-1.5 sm:col-span-2"><Label>Hero Headline</Label><Input value={tenantEditor.settings.heroHeadline || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, heroHeadline: e.target.value } })} /></div>
                         <div className="space-y-1.5 sm:col-span-2"><Label>About Content</Label><Textarea value={tenantEditor.settings.aboutContent || ""} onChange={(e) => setTenantEditor({ ...tenantEditor, settings: { ...tenantEditor.settings, aboutContent: e.target.value } })} /></div>
                       </div>
 
-                      <div className="grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-3">
                         {([
+                          ["showOwnerSection", "Owner Photo", "Show owner portrait on site"],
+                          ["showShopGallery", "Shop Photo Gallery", "Show medical shop photos"],
                           ["showLicenceSection", "Licence Section", "Show drug licence info"],
                           ["showPharmacistSection", "Pharmacist Section", "Show consented pharmacist"],
                           ["showMedicinePrices", "Medicine Prices", "Show MRP / patient prices"],
@@ -1697,7 +1749,11 @@ export default function SuperAdminPage() {
                           <ToggleCard
                             key={key}
                             accent="emerald"
-                            checked={Boolean(tenantEditor.settings[key])}
+                            checked={
+                              key === "showOwnerSection" || key === "showShopGallery"
+                                ? tenantEditor.settings[key] !== false
+                                : Boolean(tenantEditor.settings[key])
+                            }
                             label={label}
                             description={desc}
                             onChange={(next) =>
