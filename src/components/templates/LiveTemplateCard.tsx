@@ -126,7 +126,7 @@ export function LiveTemplateCard({
       onClick={onClick}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
-      className={`group relative overflow-hidden rounded-2xl border-2 bg-white text-left transition-all ${
+      className={`group relative min-w-0 w-full overflow-hidden rounded-2xl border-2 bg-white text-left transition-all ${
         selected
           ? "border-[#073431] shadow-lg ring-2 ring-[#073431]/15"
           : "border-slate-200/90 shadow-xs hover:border-emerald-300 hover:shadow-md"
@@ -138,10 +138,10 @@ export function LiveTemplateCard({
         </span>
       )}
 
-      {/* Real scaled website viewport (1200px wide scaled down cleanly) */}
-      <div className="relative h-[250px] w-full overflow-hidden border-b border-slate-100 bg-white">
+      {/* Real scaled website viewport (absolute positioned so it never affects grid/flow height) */}
+      <div className="relative h-[220px] w-full overflow-hidden border-b border-slate-100 bg-white sm:h-[240px]">
         <div
-          className="pointer-events-none origin-top-left select-none"
+          className="pointer-events-none absolute left-0 top-0 origin-top-left select-none"
           style={{
             width: "1100px",
             transform: "scale(0.32)",

@@ -105,9 +105,9 @@ export default function RegisterInquiryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4fbf9]">
+    <div className="min-h-screen overflow-x-clip bg-[#f4fbf9]">
       <MandateTicker />
-      <div className="px-4 py-10 sm:py-12">
+      <div className="px-3 py-6 sm:px-4 sm:py-12">
         <div className="mx-auto w-full max-w-4xl">
         <Link
           href="/"
@@ -415,7 +415,7 @@ export default function RegisterInquiryPage() {
                       ))}
                     </div>
 
-                    <div className="grid max-h-[680px] gap-4 overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-2">
+                    <div className="grid max-h-[640px] grid-cols-1 items-start gap-4 overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 sm:grid-cols-2">
                       {filteredTemplates.map((tpl) => (
                         <LiveTemplateCard
                           key={tpl.key}
