@@ -258,6 +258,7 @@ export default function SuperAdminPage() {
 
   // Offers management state
   const [offers, setOffers] = useState<any[]>([]);
+  const [editingOffer, setEditingOffer] = useState<any | null>(null);
   const [newOffer, setNewOffer] = useState({
     title: "",
     badgeText: "Limited Offer",
@@ -2948,92 +2949,223 @@ export default function SuperAdminPage() {
                 {offers.map((o: any) => (
                   <div
                     key={o._id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs"
+                    className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4"
                   >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#e1f885] px-2.5 py-0.5 text-[10px] font-bold text-[#073431]">
-                          {o.badgeText || "Offer"}
-                        </span>
-                        <span className="text-sm font-bold text-slate-900">{o.title}</span>
-                        {o.validUntil && (
-                          <span className="text-xs font-semibold text-amber-700">
-                            · Till {o.validUntil}
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-[#e1f885] px-2.5 py-0.5 text-[10px] font-bold text-[#073431]">
+                            {o.badgeText || "Offer"}
                           </span>
+                          <span className="text-sm font-bold text-slate-900">{o.title}</span>
+                          {o.validUntil && (
+                            <span className="text-xs font-semibold text-amber-700">
+                              · Till {o.validUntil}
+                            </span>
+                          )}
+                        </div>
+                        {o.description && (
+                          <p className="text-xs text-slate-500">{o.description}</p>
                         )}
+                        <div className="text-[11px] text-slate-400">
+                          {o.showOnLanding ? "Hero: ON" : "Hero: OFF"} •{" "}
+                          {o.showOnPricing ? "Pricing: ON" : "Pricing: OFF"}
+                        </div>
                       </div>
-                      {o.description && (
-                        <p className="text-xs text-slate-500">{o.description}</p>
-                      )}
-                      <div className="text-[11px] text-slate-400">
-                        {o.showOnLanding ? "Hero: ON" : "Hero: OFF"} •{" "}
-                        {o.showOnPricing ? "Pricing: ON" : "Pricing: OFF"}
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingOffer(
+                              editingOffer?._id === o._id
+                                ? null
+                                : {
+                                    _id: o._id,
+                                    title: o.title || "",
+                                    badgeText: o.badgeText || "Limited Offer",
+                                    description: o.description || "",
+                                    validUntil: o.validUntil || "",
+                                    showOnLanding: o.showOnLanding !== false,
+                                    showOnPricing: o.showOnPricing !== false,
+                                  }
+                            )
+                          }
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Pencil className="h-3 w-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyKey === `toggle-offer-${o._id}`}
+                          onClick={async () => {
+                            await withBusy(
+                              "Updating offer...",
+                              async () => {
+                                const r = await fetch("/api/admin/offers", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ offerId: o._id, isActive: !o.isActive }),
+                                });
+                                if (r.ok) {
+                                  notify("ok", o.isActive ? "Offer paused." : "Offer activated.");
+                                  await loadOffers();
+                                } else {
+                                  notify("err", "Could not update offer.");
+                                }
+                              },
+                              `toggle-offer-${o._id}`
+                            );
+                          }}
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-60 ${
+                            o.isActive
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {busyKey === `toggle-offer-${o._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                          {o.isActive ? "Active" : "Paused"}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyKey === `del-offer-${o._id}`}
+                          onClick={async () => {
+                            await withBusy(
+                              "Deleting offer...",
+                              async () => {
+                                const r = await fetch(`/api/admin/offers?offerId=${encodeURIComponent(o._id)}`, {
+                                  method: "DELETE",
+                                });
+                                if (r.ok) {
+                                  notify("ok", "Offer deleted.");
+                                  await loadOffers();
+                                } else {
+                                  notify("err", "Could not delete offer.");
+                                }
+                              },
+                              `del-offer-${o._id}`
+                            );
+                          }}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-600 hover:bg-red-50 disabled:opacity-60"
+                          title="Delete offer"
+                        >
+                          {busyKey === `del-offer-${o._id}` ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyKey === `toggle-offer-${o._id}`}
-                        onClick={async () => {
+                    {editingOffer?._id === o._id && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
                           await withBusy(
-                            "Updating offer...",
+                            "Saving offer...",
                             async () => {
                               const r = await fetch("/api/admin/offers", {
                                 method: "PATCH",
                                 headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ offerId: o._id, isActive: !o.isActive }),
+                                body: JSON.stringify({
+                                  offerId: o._id,
+                                  title: editingOffer.title,
+                                  badgeText: editingOffer.badgeText,
+                                  description: editingOffer.description,
+                                  validUntil: editingOffer.validUntil,
+                                  showOnLanding: editingOffer.showOnLanding,
+                                  showOnPricing: editingOffer.showOnPricing,
+                                }),
                               });
                               if (r.ok) {
-                                notify("ok", o.isActive ? "Offer paused." : "Offer activated.");
+                                notify("ok", "Offer updated live!");
+                                setEditingOffer(null);
                                 await loadOffers();
                               } else {
-                                notify("err", "Could not update offer.");
+                                notify("err", "Could not save offer changes.");
                               }
                             },
-                            `toggle-offer-${o._id}`
+                            `save-offer-${o._id}`
                           );
                         }}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-60 ${
-                          o.isActive
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
+                        className="grid gap-3 rounded-xl border border-emerald-200 bg-[#f4fbf9] p-4 sm:grid-cols-2 lg:grid-cols-4"
                       >
-                        {busyKey === `toggle-offer-${o._id}` && <Loader2 className="h-3 w-3 animate-spin" />}
-                        {o.isActive ? "Active" : "Paused"}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busyKey === `del-offer-${o._id}`}
-                        onClick={async () => {
-                          await withBusy(
-                            "Deleting offer...",
-                            async () => {
-                              const r = await fetch(`/api/admin/offers?offerId=${encodeURIComponent(o._id)}`, {
-                                method: "DELETE",
-                              });
-                              if (r.ok) {
-                                notify("ok", "Offer deleted.");
-                                await loadOffers();
-                              } else {
-                                notify("err", "Could not delete offer.");
-                              }
-                            },
-                            `del-offer-${o._id}`
-                          );
-                        }}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-600 hover:bg-red-50 disabled:opacity-60"
-                        title="Delete offer"
-                      >
-                        {busyKey === `del-offer-${o._id}` ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </div>
+                        <div className="space-y-1 sm:col-span-2">
+                          <Label>Offer Headline *</Label>
+                          <Input
+                            required
+                            value={editingOffer.title}
+                            onChange={(e) => setEditingOffer({ ...editingOffer, title: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label>Badge Label</Label>
+                          <Input
+                            value={editingOffer.badgeText}
+                            onChange={(e) => setEditingOffer({ ...editingOffer, badgeText: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label>Valid Until</Label>
+                          <Input
+                            value={editingOffer.validUntil}
+                            onChange={(e) => setEditingOffer({ ...editingOffer, validUntil: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-1 sm:col-span-2 lg:col-span-4">
+                          <Label>Short Description</Label>
+                          <Input
+                            value={editingOffer.description}
+                            onChange={(e) => setEditingOffer({ ...editingOffer, description: e.target.value })}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-4">
+                          <div className="flex flex-wrap gap-5 text-xs text-slate-700">
+                            <label className="inline-flex cursor-pointer items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={editingOffer.showOnLanding}
+                                onChange={(e) => setEditingOffer({ ...editingOffer, showOnLanding: e.target.checked })}
+                              />
+                              Show in Hero
+                            </label>
+                            <label className="inline-flex cursor-pointer items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={editingOffer.showOnPricing}
+                                onChange={(e) => setEditingOffer({ ...editingOffer, showOnPricing: e.target.checked })}
+                              />
+                              Show on Pricing
+                            </label>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="rounded-full"
+                              onClick={() => setEditingOffer(null)}
+                            >
+                              Cancel
+                            </Button>
+                            <button
+                              type="submit"
+                              disabled={busyKey === `save-offer-${o._id}`}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                            >
+                              {busyKey === `save-offer-${o._id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Save className="h-3.5 w-3.5" />
+                              )}
+                              {busyKey === `save-offer-${o._id}` ? "Saving..." : "Save Changes"}
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    )}
                   </div>
                 ))}
                 {offers.length === 0 && (
