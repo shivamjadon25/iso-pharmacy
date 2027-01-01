@@ -28,12 +28,27 @@ export function verifySameOrigin(req: NextRequest | Request): void {
   const origin = req.headers.get("origin");
   if (!origin) return; // Non-browser clients / tests
 
+  const allowedHosts = new Set<string>();
   const host = req.headers.get("host");
-  if (!host) return;
+  if (host) allowedHosts.add(host.trim().toLowerCase());
+
+  const forwardedHost = req.headers.get("x-forwarded-host");
+  if (forwardedHost) {
+    for (const part of forwardedHost.split(",")) {
+      const h = part.trim().toLowerCase();
+      if (h) allowedHosts.add(h);
+    }
+  }
+
+  if ("nextUrl" in req && req.nextUrl?.host) {
+    allowedHosts.add(req.nextUrl.host.trim().toLowerCase());
+  }
+
+  if (allowedHosts.size === 0) return;
 
   try {
-    const originHost = new URL(origin).host;
-    if (originHost !== host) {
+    const originHost = new URL(origin).host.trim().toLowerCase();
+    if (!allowedHosts.has(originHost)) {
       throw new ApiError(403, "Cross-origin request rejected", "CSRF_REJECTED");
     }
   } catch (err) {

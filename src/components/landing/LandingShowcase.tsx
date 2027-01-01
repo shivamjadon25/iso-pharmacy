@@ -76,23 +76,23 @@ export function DashboardShowcase() {
       </p>
 
       {/* Browser Frame Mockup */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-[#f4fbf9] shadow-2xl shadow-emerald-950/10">
+      <div className="w-full max-w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-[#f4fbf9] shadow-2xl shadow-emerald-950/10 sm:rounded-3xl">
         {/* Window Chrome */}
-        <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-rose-400 sm:h-2.5 sm:w-2.5" />
+            <span className="h-2 w-2 rounded-full bg-amber-400 sm:h-2.5 sm:w-2.5" />
+            <span className="h-2 w-2 rounded-full bg-emerald-400 sm:h-2.5 sm:w-2.5" />
           </div>
-          <div className="rounded-full bg-[#f4fbf9] px-4 py-1 text-[11px] font-medium text-slate-500 border border-slate-200/70">
-            app.isomorphic.in/dashboard{tab === "overview" ? "" : `/${tab}`}
+          <div className="min-w-0 truncate rounded-full border border-slate-200/70 bg-[#f4fbf9] px-3 py-1 text-[10px] font-medium text-slate-500 sm:px-4 sm:text-[11px]">
+            pharmacy.isomorphic.in/dashboard{tab === "overview" ? "" : `/${tab}`}
           </div>
-          <div className="w-10" />
+          <div className="hidden w-10 shrink-0 sm:block" />
         </div>
 
-        <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-12">
+        <div className="grid gap-3 p-3 sm:gap-4 sm:p-5 lg:grid-cols-12">
           {/* Interactive Sidebar (horizontal pills on mobile, vertical sidebar on desktop) */}
-          <div className="rounded-2xl border border-slate-100 bg-white p-3 lg:col-span-3 flex flex-col gap-2">
+          <div className="min-w-0 rounded-2xl border border-slate-100 bg-white p-2.5 sm:p-3 lg:col-span-3 flex flex-col gap-2">
             <div className="hidden lg:flex mb-2 items-center gap-2 px-2">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-red-100 bg-red-50 text-red-500 font-bold text-sm">
                 +
@@ -101,7 +101,7 @@ export function DashboardShowcase() {
                 Sharma Medical
               </span>
             </div>
-            <div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-1">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = tab === item.key;
@@ -110,13 +110,13 @@ export function DashboardShowcase() {
                     key={item.key}
                     type="button"
                     onClick={() => setTab(item.key)}
-                    className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-all ${
+                    className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition-all sm:gap-2 sm:px-3.5 sm:py-2 sm:text-xs ${
                       active
                         ? "bg-[#073431] text-white shadow-sm font-semibold"
                         : "text-slate-600 hover:bg-[#eef7f5] hover:text-[#073431]"
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     {item.label}
                   </button>
                 );
@@ -125,10 +125,10 @@ export function DashboardShowcase() {
           </div>
 
           {/* Interactive Content Area */}
-          <div className="space-y-4 lg:col-span-9 min-h-[340px]">
+          <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-9 min-h-[280px] sm:min-h-[340px]">
             {tab === "overview" && (
               <>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
                   <PastelKpiCard
                     tone="lime"
                     icon={<Package className="h-3.5 w-3.5" />}
@@ -206,8 +206,8 @@ export function DashboardShowcase() {
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="-mx-1 overflow-x-auto px-1">
+                  <table className="w-full min-w-[460px] text-left text-xs">
                     <thead className="bg-[#eef1ef] text-[11px] font-semibold text-slate-600">
                       <tr>
                         <th className="rounded-l-lg px-3 py-2.5">SKU</th>
@@ -411,7 +411,7 @@ export function TemplateGallerySection() {
           {slidingItems.map((tpl, idx) => (
             <div
               key={`${tpl.key}-${idx}`}
-              className="w-[310px] shrink-0 sm:w-[350px]"
+              className="w-[276px] shrink-0 sm:w-[340px]"
             >
               <LiveTemplateCard template={tpl} />
             </div>

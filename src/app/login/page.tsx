@@ -44,12 +44,9 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
-      if (data.user?.isSuperAdmin) {
-        router.push("/admin");
-      } else {
-        router.push("/dashboard");
-      }
-      router.refresh();
+      const target = data.user?.isSuperAdmin ? "/admin" : "/dashboard";
+      // Full navigation ensures the newly set HttpOnly session cookie is guaranteed on the very first request
+      window.location.assign(target);
     } catch {
       setError("Network error. Please try again.");
       setLoading(false);

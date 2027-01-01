@@ -670,7 +670,7 @@ export default function PharmacyDashboardPage() {
     .toUpperCase();
 
   return (
-    <div className="flex min-h-screen bg-[#f4fbf9] text-slate-900 p-0 lg:p-4 lg:gap-5">
+    <div className="flex min-h-screen overflow-x-clip bg-[#f4fbf9] text-slate-900 p-0 lg:p-4 lg:gap-5">
       <IsomorphicEyesOverlay open={Boolean(busyLabel)} label={busyLabel || "Working..."} />
       <BottomToast toast={toast} onClose={() => setToast(null)} />
 
@@ -829,7 +829,7 @@ export default function PharmacyDashboardPage() {
           </div>
         </header>
 
-        <main className="flex-1 space-y-5 px-4 pb-8 pt-2 lg:px-2">
+        <main className="min-w-0 flex-1 space-y-5 px-3 pb-8 pt-2 sm:px-4 lg:px-2">
           {/* Top 3 KPI Row (shown on Overview & Medicines just like Pharmly!) */}
           {(tab === "overview" || tab === "medicines") && (
             <div className="grid gap-4 sm:grid-cols-3">

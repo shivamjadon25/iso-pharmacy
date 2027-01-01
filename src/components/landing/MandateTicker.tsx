@@ -19,10 +19,11 @@ export function MandateTicker() {
         {/* Static Date Badge */}
         <Link
           href="/mandate"
-          className="relative z-10 flex shrink-0 items-center gap-1.5 bg-amber-400 px-3 py-2 text-[11px] font-bold tracking-wide text-[#073431] hover:bg-amber-300 sm:px-4"
+          className="relative z-10 flex shrink-0 items-center gap-1.5 bg-amber-400 px-2.5 py-2 text-[10px] font-bold tracking-wide text-[#073431] hover:bg-amber-300 sm:px-4 sm:text-[11px]"
         >
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          <span className="whitespace-nowrap">UP Mandate · 01/10/2026</span>
+          <span className="whitespace-nowrap sm:hidden">UP · 01/10/26</span>
+          <span className="hidden whitespace-nowrap sm:inline">UP Mandate · 01/10/2026</span>
         </Link>
 
         {/* Scrollable Marquee */}

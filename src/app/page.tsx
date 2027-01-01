@@ -72,7 +72,7 @@ export default async function HomePage() {
     loadPublicOffers(),
   ]);
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen overflow-x-clip bg-white text-slate-900">
       {/* Scrolling UPFSDA Mandate Banner */}
       <MandateTicker />
 
@@ -153,9 +153,9 @@ export default async function HomePage() {
             <div className="iso-fade-2 mt-6 flex justify-center">
               <Link
                 href="/mandate"
-                className="group inline-flex flex-wrap items-center justify-center gap-3 rounded-full bg-[#073431] py-2 pl-2.5 pr-3 text-white shadow-xl shadow-emerald-950/15 ring-1 ring-white/10 transition-all hover:scale-[1.01] hover:shadow-2xl sm:flex-nowrap sm:gap-3.5"
+                className="group inline-flex w-full max-w-2xl flex-col items-center justify-center gap-2 rounded-2xl bg-[#073431] px-4 py-3 text-center text-white shadow-xl shadow-emerald-950/15 ring-1 ring-white/10 transition-all hover:scale-[1.01] hover:shadow-2xl sm:w-auto sm:flex-row sm:flex-nowrap sm:gap-3.5 sm:rounded-full sm:py-2 sm:pl-2.5 sm:pr-3 sm:text-left"
               >
-                <span className="inline-flex shrink-0 items-center rounded-full bg-[#dcf5b0] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#073431]">
+                <span className="inline-flex shrink-0 items-center rounded-full bg-[#dcf5b0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#073431] sm:text-[11px]">
                   UP Mandate · 01 Oct 2026
                 </span>
                 <span className="text-xs font-medium text-emerald-50 sm:text-sm">
@@ -175,25 +175,27 @@ export default async function HomePage() {
               Give every retail medical shop and hospital pharmacy a branded website in English or Hindi, owner &amp; shop photos, strictly isolated inventory, and published stock snapshots.
             </p>
 
-            <div className="iso-fade-3 mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="iso-fade-3 mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 href="/register"
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#073431] px-7 text-sm font-semibold text-white shadow-lg shadow-emerald-950/20 hover:bg-[#0b4541] transition-colors"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#073431] px-6 text-center text-xs font-semibold text-white shadow-lg shadow-emerald-950/20 hover:bg-[#0b4541] transition-colors sm:px-7 sm:text-sm"
               >
-                Get Your Pharmacy Website · Register With Us <ArrowRight className="h-4 w-4" />
+                Get Your Pharmacy Website · Register With Us <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
-              <Link
-                href="/sites/sharma-medical-agra"
-                className="inline-flex h-12 items-center rounded-full border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-800 shadow-xs hover:border-slate-300 hover:bg-slate-50 transition-colors"
-              >
-                Retail Demo
-              </Link>
-              <Link
-                href="/sites/city-hospital-pharmacy"
-                className="inline-flex h-12 items-center rounded-full border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-800 shadow-xs hover:border-slate-300 hover:bg-slate-50 transition-colors"
-              >
-                Hospital Demo
-              </Link>
+              <div className="grid grid-cols-2 gap-3 sm:flex">
+                <Link
+                  href="/sites/sharma-medical-agra"
+                  className="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-800 shadow-xs hover:border-slate-300 hover:bg-slate-50 transition-colors sm:h-12 sm:px-6 sm:text-sm"
+                >
+                  Retail Demo
+                </Link>
+                <Link
+                  href="/sites/city-hospital-pharmacy"
+                  className="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-800 shadow-xs hover:border-slate-300 hover:bg-slate-50 transition-colors sm:h-12 sm:px-6 sm:text-sm"
+                >
+                  Hospital Demo
+                </Link>
+              </div>
             </div>
 
             {/* Minimal Studio Proof Strip */}

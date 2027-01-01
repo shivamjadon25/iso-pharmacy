@@ -11,8 +11,15 @@ const cached = global.__mongooseCache ?? { conn: null, promise: null };
 global.__mongooseCache = cached;
 
 export async function connectDB(): Promise<typeof mongoose> {
-  if (mongoose.connection.readyState === 1) {
+  const readyState = mongoose.connection.readyState;
+  if (readyState === 1) {
     return mongoose;
+  }
+
+  // Clear stale resolved promise if connection dropped or closed
+  if (readyState === 0 || readyState === 3) {
+    cached.promise = null;
+    cached.conn = null;
   }
 
   const uri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/isopharmacy";
@@ -24,7 +31,10 @@ export async function connectDB(): Promise<typeof mongoose> {
       .connect(uri, {
         dbName,
         maxPoolSize: 20,
-        serverSelectionTimeoutMS: 8000,
+        serverSelectionTimeoutMS: 15000,
+        connectTimeoutMS: 15000,
+        socketTimeoutMS: 45000,
+        retryWrites: true,
         bufferCommands: false,
       })
       .then((m) => m);
@@ -35,6 +45,7 @@ export async function connectDB(): Promise<typeof mongoose> {
     return cached.conn;
   } catch (err) {
     cached.promise = null;
+    cached.conn = null;
     throw err;
   }
 }
