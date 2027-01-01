@@ -71,7 +71,6 @@ export default async function HomePage() {
     loadPublicPlans(),
     loadPublicOffers(),
   ]);
-  const landingOffers = liveOffers.filter((o) => o.showOnLanding !== false);
   return (
     <div className="min-h-screen bg-white text-slate-900">
       {/* Scrolling UPFSDA Mandate Banner */}
@@ -171,28 +170,6 @@ export default async function HomePage() {
             <p className="iso-fade-2 mt-5 text-lg font-semibold tracking-tight text-emerald-700 sm:text-xl">
               Live in 30 minutes after you submit your data.
             </p>
-
-            {landingOffers.length > 0 && (
-              <div className="iso-fade-2 mt-3 flex flex-wrap justify-center gap-2">
-                {landingOffers.slice(0, 2).map((offer) => (
-                  <Link
-                    key={offer._id}
-                    href={offer.ctaHref || "/register"}
-                    className="inline-flex flex-wrap items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-4 py-1.5 text-xs font-semibold text-[#073431] hover:bg-emerald-100 transition-colors"
-                  >
-                    <span className="rounded-full bg-[#dcf5b0] px-2 py-0.5 text-[10px] font-bold uppercase text-[#073431]">
-                      {offer.badgeText}
-                    </span>
-                    <span>{offer.title}</span>
-                    {offer.validUntil && (
-                      <span className="text-emerald-700 font-bold">
-                        · Till {offer.validUntil}
-                      </span>
-                    )}
-                  </Link>
-                ))}
-              </div>
-            )}
 
             <p className="iso-fade-3 mx-auto mt-3.5 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
               Give every retail medical shop and hospital pharmacy a branded website in English or Hindi, owner &amp; shop photos, strictly isolated inventory, and published stock snapshots.

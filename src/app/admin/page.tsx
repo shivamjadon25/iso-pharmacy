@@ -270,6 +270,17 @@ export default function SuperAdminPage() {
     showOnPricing: true,
   });
 
+  // Plan change draft inside Tenant Editor
+  const [planDraft, setPlanDraft] = useState<{
+    planKey: string;
+    billingCycle: "monthly" | "annual";
+    startDate: string;
+  }>({
+    planKey: "basic",
+    billingCycle: "monthly",
+    startDate: new Date().toISOString().slice(0, 10),
+  });
+
   // Super Admin & Tenant Owner creation state
   const [superAdmins, setSuperAdmins] = useState<any[]>([]);
   const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
@@ -377,6 +388,15 @@ export default function SuperAdminPage() {
     }
     if (res.ok) {
       const json = await res.json();
+      if (json.plan) {
+        setPlanDraft({
+          planKey: json.plan.planKey || "basic",
+          billingCycle: json.plan.billingCycle === "annual" ? "annual" : "monthly",
+          startDate: json.plan.currentPeriodStart
+            ? String(json.plan.currentPeriodStart).slice(0, 10)
+            : new Date().toISOString().slice(0, 10),
+        });
+      }
       setTenantEditor({
         tenant: json.tenant,
         plan: json.plan || null,
@@ -1672,7 +1692,35 @@ export default function SuperAdminPage() {
                           <div className="text-xs text-slate-500">/sites/{t.slug}</div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <PlanBadge planKey={t.planKey} planName={t.planName} />
+                          <div className="flex flex-col items-start gap-1">
+                            <div className="flex items-center gap-1.5">
+                              <PlanBadge planKey={t.planKey} planName={t.planName} />
+                              <span className="text-[10px] font-semibold uppercase text-slate-400">
+                                {t.billingCycle === "annual" ? "Yearly" : "Monthly"}
+                              </span>
+                            </div>
+                            {t.planEndDate && (
+                              <span
+                                className={`text-[10px] font-medium ${
+                                  t.isPlanExpired
+                                    ? "text-red-600 font-bold"
+                                    : typeof t.daysRemaining === "number" && t.daysRemaining <= 7
+                                    ? "text-amber-700 font-semibold"
+                                    : "text-slate-500"
+                                }`}
+                              >
+                                {t.planStartDate
+                                  ? `${new Date(t.planStartDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} → `
+                                  : ""}
+                                {new Date(t.planEndDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" })}
+                                {t.isPlanExpired
+                                  ? " (Expired)"
+                                  : typeof t.daysRemaining === "number"
+                                  ? ` (${t.daysRemaining}d left)`
+                                  : ""}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5 text-xs capitalize text-slate-600">
                           {t.pharmacyType}
@@ -1825,43 +1873,146 @@ export default function SuperAdminPage() {
                     ))}
                   </div>
 
-                  {/* Active Plan Badge & Quick Switcher */}
+                  {/* Active Plan, Start/Expiry Dates, Change & Renew */}
                   {tenantEditor.plan && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs">
-                      <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600">
-                        <span className="font-semibold text-slate-500">Current Plan:</span>
-                        <PlanBadge planKey={tenantEditor.plan.planKey} planName={tenantEditor.plan.name} />
-                        <span>
-                          • {tenantEditor.plan.medicineLimit.toLocaleString()} medicines • {tenantEditor.plan.staffLimit} staff •{" "}
-                          {tenantEditor.plan.customDomainAllowed ? "Custom domain enabled" : "Platform subdomain only"}
-                        </span>
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                          <span className="font-semibold text-slate-500">Current Plan:</span>
+                          <PlanBadge planKey={tenantEditor.plan.planKey} planName={tenantEditor.plan.name} />
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
+                            {tenantEditor.plan.billingCycle === "annual" ? "Yearly" : "Monthly"}
+                          </span>
+                          {tenantEditor.plan.isExpired ? (
+                            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[10px] font-bold text-red-700">
+                              Expired
+                            </span>
+                          ) : typeof tenantEditor.plan.daysRemaining === "number" ? (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                tenantEditor.plan.daysRemaining <= 7
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-emerald-100 text-emerald-800"
+                              }`}
+                            >
+                              {tenantEditor.plan.daysRemaining} days left
+                            </span>
+                          ) : null}
+                          <span className="text-slate-400">•</span>
+                          <span>
+                            Start:{" "}
+                            <strong>
+                              {tenantEditor.plan.currentPeriodStart
+                                ? new Date(tenantEditor.plan.currentPeriodStart).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                                : "Not set"}
+                            </strong>
+                          </span>
+                          <span className="text-slate-400">→</span>
+                          <span>
+                            Expires:{" "}
+                            <strong>
+                              {tenantEditor.plan.currentPeriodEnd
+                                ? new Date(tenantEditor.plan.currentPeriodEnd).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                                : "Not set"}
+                            </strong>
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyKey === `renew-mo-${selectedTenantId}`}
+                            onClick={async () => {
+                              await adminAction(
+                                { action: "tenant_renew_plan", tenantId: selectedTenantId, billingCycle: "monthly" },
+                                "Plan renewed for 1 month (+30 days).",
+                                `renew-mo-${selectedTenantId}`
+                              );
+                              await openTenantEditor(selectedTenantId!);
+                            }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                          >
+                            {busyKey === `renew-mo-${selectedTenantId}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                            Renew +1 Mo
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyKey === `renew-yr-${selectedTenantId}`}
+                            onClick={async () => {
+                              await adminAction(
+                                { action: "tenant_renew_plan", tenantId: selectedTenantId, billingCycle: "annual" },
+                                "Plan renewed for 1 year (+365 days).",
+                                `renew-yr-${selectedTenantId}`
+                              );
+                              await openTenantEditor(selectedTenantId!);
+                            }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#e1f885] px-3 text-[11px] font-bold text-[#073431] hover:brightness-95 disabled:opacity-60"
+                          >
+                            {busyKey === `renew-yr-${selectedTenantId}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                            Renew +1 Yr
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <label className="text-[11px] font-semibold text-slate-500">Change plan:</label>
-                        <select
+
+                      <div className="flex flex-wrap items-end gap-2.5 border-t border-slate-100 pt-3">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">Change Plan</Label>
+                          <select
+                            value={planDraft.planKey}
+                            onChange={(e) => setPlanDraft({ ...planDraft, planKey: e.target.value })}
+                            className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800"
+                          >
+                            {(data.plans || []).map((p: any) => (
+                              <option key={p.key} value={p.key}>
+                                {p.name} ({formatInr(p.monthlyPriceInr)}/mo · {formatInr(p.annualPriceInr)}/yr)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">Billing Cycle</Label>
+                          <select
+                            value={planDraft.billingCycle}
+                            onChange={(e) =>
+                              setPlanDraft({ ...planDraft, billingCycle: e.target.value as "monthly" | "annual" })
+                            }
+                            className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800"
+                          >
+                            <option value="monthly">Monthly (+30 days)</option>
+                            <option value="annual">Yearly (+365 days)</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-slate-500">Start Date</Label>
+                          <input
+                            type="date"
+                            value={planDraft.startDate}
+                            onChange={(e) => setPlanDraft({ ...planDraft, startDate: e.target.value })}
+                            className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs text-slate-800"
+                          />
+                        </div>
+                        <button
+                          type="button"
                           disabled={busyKey === `change-plan-${selectedTenantId}`}
-                          value={tenantEditor.plan.planKey}
-                          onChange={async (e) => {
-                            const nextPlanKey = e.target.value;
+                          onClick={async () => {
                             await adminAction(
                               {
                                 action: "tenant_change_plan",
                                 tenantId: selectedTenantId,
-                                planKey: nextPlanKey,
+                                planKey: planDraft.planKey,
+                                billingCycle: planDraft.billingCycle,
+                                startDate: planDraft.startDate,
                               },
-                              "Pharmacy plan updated.",
+                              "Plan, billing cycle & expiry updated.",
                               `change-plan-${selectedTenantId}`
                             );
                             await openTenantEditor(selectedTenantId!);
                           }}
-                          className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                         >
-                          {(data.plans || []).map((p: any) => (
-                            <option key={p.key} value={p.key}>
-                              {p.name} ({formatInr(p.monthlyPriceInr)}/mo)
-                            </option>
-                          ))}
-                        </select>
+                          {busyKey === `change-plan-${selectedTenantId}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                          Apply Plan
+                        </button>
                       </div>
                     </div>
                   )}

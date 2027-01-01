@@ -3,11 +3,16 @@ import { toObjectId } from "@/lib/db";
 import { Subscription, SubscriptionPlan } from "@/models";
 
 export interface ResolvedTenantPlan {
+  subscriptionId: string | null;
   planKey: string;
   name: string;
   badge: string;
   billingCycle: "monthly" | "annual";
   status: string;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  daysRemaining: number | null;
+  isExpired: boolean;
   monthlyPriceInr: number;
   annualPriceInr: number;
   medicineLimit: number;
@@ -43,13 +48,31 @@ export async function getTenantPlan(tenantId: string): Promise<ResolvedTenantPla
     DEFAULT_PLAN_DEFINITIONS[0];
 
   const caps = getPlanCapabilitiesByKey(planKey);
+  const now = Date.now();
+  const start = sub?.currentPeriodStart ? new Date(sub.currentPeriodStart) : null;
+  const end = sub?.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : null;
+  const isExpired = end ? end.getTime() < now : false;
+  const daysRemaining = end
+    ? Math.ceil((end.getTime() - now) / (1000 * 60 * 60 * 24))
+    : null;
+
+  let effectiveStatus = sub?.status || "active";
+  if (isExpired && effectiveStatus === "active" && sub?._id) {
+    effectiveStatus = "expired";
+    await Subscription.updateOne({ _id: sub._id }, { $set: { status: "expired" } });
+  }
 
   return {
+    subscriptionId: sub ? String(sub._id) : null,
     planKey,
     name: dbPlan?.name || fallback.name,
     badge: dbPlan?.badge || fallback.badge || "",
     billingCycle: sub?.billingCycle === "annual" ? "annual" : "monthly",
-    status: sub?.status || "active",
+    status: effectiveStatus,
+    currentPeriodStart: start ? start.toISOString() : null,
+    currentPeriodEnd: end ? end.toISOString() : null,
+    daysRemaining,
+    isExpired,
     monthlyPriceInr: dbPlan?.monthlyPriceInr ?? fallback.monthlyPriceInr,
     annualPriceInr: dbPlan?.annualPriceInr ?? fallback.annualPriceInr,
     medicineLimit: dbPlan?.medicineLimit ?? fallback.medicineLimit,

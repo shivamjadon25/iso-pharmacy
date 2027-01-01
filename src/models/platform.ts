@@ -76,7 +76,7 @@ export interface ISubscription {
   tenantId: Types.ObjectId;
   planKey: string;
   billingCycle: "monthly" | "annual";
-  status: "trialing" | "active" | "past_due" | "grace_period" | "suspended" | "cancelled";
+  status: "trialing" | "active" | "past_due" | "grace_period" | "expired" | "suspended" | "cancelled";
   amountInr: number;
   currentPeriodStart: Date;
   currentPeriodEnd: Date;
@@ -98,7 +98,7 @@ const SubscriptionSchema = new Schema<ISubscription>(
     },
     status: {
       type: String,
-      enum: ["trialing", "active", "past_due", "grace_period", "suspended", "cancelled"],
+      enum: ["trialing", "active", "past_due", "grace_period", "expired", "suspended", "cancelled"],
       default: "trialing",
     },
     amountInr: { type: Number, required: true, min: 0 },

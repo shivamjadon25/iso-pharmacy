@@ -97,6 +97,9 @@ export async function GET(req: NextRequest) {
     }
 
     const planBreakdown = { basic: 0, standard: 0, premium: 0 };
+    const nowMs = Date.now();
+    const expiredSubIds: unknown[] = [];
+
     const enrichedTenants = tenants.map((t) => {
       const sub = subByTenantId.get(String(t._id));
       const planKey = sub?.planKey || "basic";
@@ -105,6 +108,19 @@ export async function GET(req: NextRequest) {
       else planBreakdown.basic += 1;
 
       const planDoc = planByKey.get(planKey);
+      const start = sub?.currentPeriodStart ? new Date(sub.currentPeriodStart) : null;
+      const end = sub?.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : null;
+      const isPlanExpired = end ? end.getTime() < nowMs : false;
+      const daysRemaining = end
+        ? Math.ceil((end.getTime() - nowMs) / (1000 * 60 * 60 * 24))
+        : null;
+
+      let subscriptionStatus = sub?.status || "active";
+      if (isPlanExpired && subscriptionStatus === "active" && sub?._id) {
+        subscriptionStatus = "expired";
+        expiredSubIds.push(sub._id);
+      }
+
       return {
         ...t,
         planKey,
@@ -116,10 +132,21 @@ export async function GET(req: NextRequest) {
             ? "Hospital Pharmacy"
             : "Basic"),
         planBadge: planDoc?.badge || "",
-        billingCycle: sub?.billingCycle || "monthly",
-        subscriptionStatus: sub?.status || "active",
+        billingCycle: sub?.billingCycle === "annual" ? "annual" : "monthly",
+        subscriptionStatus,
+        planStartDate: start ? start.toISOString() : null,
+        planEndDate: end ? end.toISOString() : null,
+        daysRemaining,
+        isPlanExpired,
       };
     });
+
+    if (expiredSubIds.length > 0) {
+      await Subscription.updateMany(
+        { _id: { $in: expiredSubIds } },
+        { $set: { status: "expired" } }
+      );
+    }
 
     return NextResponse.json({
       stats: {

@@ -332,6 +332,7 @@ export async function PATCH(req: NextRequest) {
           tenantId: z.string(),
           planKey: z.enum(["basic", "standard", "premium"]),
           billingCycle: z.enum(["monthly", "annual"]).optional().default("monthly"),
+          startDate: z.string().optional(),
         })
         .parse(body);
       if (!isValidObjectId(parsed.tenantId)) {
@@ -342,11 +343,13 @@ export async function PATCH(req: NextRequest) {
       if (!planDoc) {
         throw new ApiError(404, "Subscription plan not found");
       }
-      const now = new Date();
+      const parsedStart = parsed.startDate ? new Date(parsed.startDate) : new Date();
+      const start = Number.isNaN(parsedStart.getTime()) ? new Date() : parsedStart;
       const periodEnd = new Date(
-        now.getTime() +
+        start.getTime() +
           (parsed.billingCycle === "annual" ? 365 : 30) * 24 * 60 * 60 * 1000
       );
+      const isAlreadyExpired = periodEnd.getTime() < Date.now();
       const sub = await Subscription.findOneAndUpdate(
         { tenantId: tid },
         {
@@ -358,8 +361,8 @@ export async function PATCH(req: NextRequest) {
               parsed.billingCycle === "annual"
                 ? planDoc.annualPriceInr
                 : planDoc.monthlyPriceInr,
-            status: "active",
-            currentPeriodStart: now,
+            status: isAlreadyExpired ? "expired" : "active",
+            currentPeriodStart: start,
             currentPeriodEnd: periodEnd,
           },
         },
@@ -373,7 +376,70 @@ export async function PATCH(req: NextRequest) {
         action: "admin.tenant_change_plan",
         resource: "subscriptions",
         resourceId: String(sub?._id || ""),
-        after: { planKey: parsed.planKey, billingCycle: parsed.billingCycle },
+        after: {
+          planKey: parsed.planKey,
+          billingCycle: parsed.billingCycle,
+          startDate: start.toISOString(),
+          endDate: periodEnd.toISOString(),
+        },
+      });
+      return NextResponse.json({ subscription: sub });
+    }
+
+    if (action === "tenant_renew_plan") {
+      const parsed = z
+        .object({
+          tenantId: z.string(),
+          billingCycle: z.enum(["monthly", "annual"]),
+        })
+        .parse(body);
+      if (!isValidObjectId(parsed.tenantId)) {
+        throw new ApiError(400, "Invalid tenant ID");
+      }
+      const tid = toObjectId(parsed.tenantId);
+      const existingSub = await Subscription.findOne({ tenantId: tid }).sort({ createdAt: -1 }).lean();
+      const planKey = existingSub?.planKey || "basic";
+      const planDoc = await SubscriptionPlan.findOne({ key: planKey }).lean();
+
+      const now = new Date();
+      // If still active and expiring in the future, extend from current expiry; otherwise restart from today
+      const currentEnd = existingSub?.currentPeriodEnd ? new Date(existingSub.currentPeriodEnd) : null;
+      const baseStart =
+        currentEnd && currentEnd.getTime() > now.getTime() ? currentEnd : now;
+      const newEnd = new Date(
+        baseStart.getTime() +
+          (parsed.billingCycle === "annual" ? 365 : 30) * 24 * 60 * 60 * 1000
+      );
+
+      const sub = await Subscription.findOneAndUpdate(
+        { tenantId: tid },
+        {
+          $set: {
+            planId: planDoc?._id,
+            planKey,
+            billingCycle: parsed.billingCycle,
+            amountInr:
+              parsed.billingCycle === "annual"
+                ? planDoc?.annualPriceInr ?? 0
+                : planDoc?.monthlyPriceInr ?? 0,
+            status: "active",
+            currentPeriodStart: currentEnd && currentEnd.getTime() > now.getTime()
+              ? existingSub?.currentPeriodStart || now
+              : now,
+            currentPeriodEnd: newEnd,
+          },
+        },
+        { new: true, upsert: true }
+      ).lean();
+
+      await recordAuditLog({
+        tenantId: parsed.tenantId,
+        userId: ctx.userId,
+        userEmail: ctx.email,
+        action: "admin.tenant_renew_plan",
+        resource: "subscriptions",
+        resourceId: String(sub?._id || ""),
+        after: { planKey, billingCycle: parsed.billingCycle, newEnd: newEnd.toISOString() },
       });
       return NextResponse.json({ subscription: sub });
     }
