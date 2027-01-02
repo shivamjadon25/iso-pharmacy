@@ -862,59 +862,152 @@ export function PharmacyWebsite({
         </section>
       )}
 
-      {/* Licence & Pharmacist Disclosures */}
+      {/* Licence & Pharmacist Disclosures (DawaQR-inspired Structured Layout) */}
       {(settings?.showLicenceSection !== false || settings?.showPharmacistSection !== false) &&
         (licences.length > 0 || pharmacists.length > 0) && (
-          <section id="compliance" className="border-t border-slate-200 bg-slate-50 py-12 md:py-16">
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <h2 className="text-2xl font-bold text-slate-900">
-                {lang === "hi" ? "फार्मेसी एवं पंजीकरण विवरण" : "Pharmacy & Registration Details"}
-              </h2>
-              <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <section id="compliance" className="border-t border-slate-200 bg-[#f8f5ef] py-12 md:py-16">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-300/70 pb-4">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: primary }}>
+                    {lang === "hi" ? "आधिकारिक स्व-प्रकटीकरण" : "Official Store Disclosures"}
+                  </span>
+                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+                    {lang === "hi" ? "फार्मेसी, लाइसेंस एवं फार्मासिस्ट विवरण" : "Licence, Premises & Pharmacist Details"}
+                  </h2>
+                </div>
+                {data.catalogue.publication?.publishedAt && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                    {lang === "hi"
+                      ? `स्टॉक अपडेट: ${new Date(data.catalogue.publication.publishedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`
+                      : `Stock Updated: ${new Date(data.catalogue.publication.publishedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                {/* Drug Licence Ledger Card */}
                 {settings?.showLicenceSection !== false && licences.length > 0 && (
-                  <div className={`border border-slate-200 bg-white p-6 ${cardRadius}`}>
-                    <h3 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck className="h-4 w-4" style={{ color: primary }} /> {t.sections.licenceTitle}</h3>
-                    <div className="mt-4 space-y-3">
+                  <div className={`overflow-hidden border border-slate-200 bg-white shadow-xs ${cardRadius}`}>
+                    <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                        <ShieldCheck className="h-4 w-4" style={{ color: primary }} />
+                        {t.sections.licenceTitle}
+                      </h3>
+                      <span className="rounded bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                        {tenant.pharmacyType === "hospital"
+                          ? lang === "hi" ? "अस्पताल" : "Hospital"
+                          : lang === "hi" ? "रिटेल" : "Retail"}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100">
                       {licences.map((lic) => (
-                        <div key={lic.licenceNumber} className="rounded-lg bg-slate-50 p-3 text-sm">
-                          <div className="font-semibold text-slate-900">{lic.licenceNumber}</div>
-                          <div className="text-xs text-slate-600 mt-1">{lic.licenceType} • {lic.holderName}</div>
-                          {lic.issuingAuthority && (
-                            <div className="text-[11px] text-slate-500 mt-0.5">{lic.issuingAuthority}</div>
+                        <div key={lic.licenceNumber} className="grid gap-3 p-5 text-sm sm:grid-cols-2">
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              {lang === "hi" ? "लाइसेंस नंबर" : "Licence Number"}
+                            </div>
+                            <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+                              {lic.licenceNumber}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              {lang === "hi" ? "लाइसेंस श्रेणी" : "Licence Type"}
+                            </div>
+                            <div className="mt-0.5 font-semibold text-slate-800">
+                              {lic.licenceType || "-"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              {lang === "hi" ? "लाइसेंस धारक" : "Licence Holder"}
+                            </div>
+                            <div className="mt-0.5 font-semibold text-slate-800">
+                              {lic.holderName || name}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              {lang === "hi" ? "जारीकर्ता विभाग" : "Issuing Authority"}
+                            </div>
+                            <div className="mt-0.5 text-xs text-slate-700">
+                              {lic.issuingAuthority || (lang === "hi" ? "खाद्य सुरक्षा एवं औषधि प्रशासन" : "Food Safety & Drug Administration")}
+                            </div>
+                          </div>
+                          {fullAddress && (
+                            <div className="border-t border-slate-100 pt-3 sm:col-span-2">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                {lang === "hi" ? "लाइसेंस प्राप्त पता" : "Licensed Premises Address"}
+                              </div>
+                              <div className="mt-0.5 text-xs text-slate-700">{fullAddress}</div>
+                            </div>
                           )}
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
+
+                {/* Registered Pharmacist Profile Card */}
                 {settings?.showPharmacistSection !== false && pharmacists.length > 0 && (
-                  <div className={`border border-slate-200 bg-white p-6 ${cardRadius}`}>
-                    <h3 className="flex items-center gap-2 text-base font-semibold"><UserCheck className="h-4 w-4" style={{ color: primary }} /> {t.sections.pharmacistTitle}</h3>
-                    <div className="mt-4 space-y-3">
+                  <div className={`overflow-hidden border border-slate-200 bg-white shadow-xs ${cardRadius}`}>
+                    <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                        <UserCheck className="h-4 w-4" style={{ color: primary }} />
+                        {t.sections.pharmacistTitle}
+                      </h3>
+                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                        {lang === "hi" ? "नियुक्त" : "On Duty"}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100">
                       {pharmacists.map((ph) => {
                         const phPhoto = safeExternalUrl(ph.photoUrl || undefined);
                         return (
-                          <div key={ph.registrationNumber} className="flex items-center gap-3.5 rounded-lg bg-slate-50 p-3 text-sm">
+                          <div key={ph.registrationNumber} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
                             {phPhoto ? (
                               <img
                                 src={phPhoto}
                                 alt={ph.fullName}
-                                className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 object-cover object-top bg-white"
+                                className="h-24 w-20 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-cover object-top shadow-xs"
                               />
                             ) : (
                               <div
-                                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-base font-bold text-white"
+                                className="flex h-24 w-20 shrink-0 items-center justify-center rounded-xl text-2xl font-extrabold text-white"
                                 style={{ backgroundColor: primary }}
                               >
                                 {ph.fullName.slice(0, 1).toUpperCase()}
                               </div>
                             )}
-                            <div className="min-w-0">
-                              <div className="truncate font-semibold text-slate-900">{ph.fullName}</div>
-                              <div className="text-xs text-slate-600 mt-0.5">{t.sections.regNo}: {ph.registrationNumber}</div>
-                              {ph.pharmacyCouncil && (
-                                <div className="text-[11px] text-slate-500 mt-0.5">{ph.pharmacyCouncil}</div>
-                              )}
+                            <div className="min-w-0 flex-1 space-y-2.5 text-sm">
+                              <div>
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                  {lang === "hi" ? "फार्मासिस्ट का नाम" : "Pharmacist Name"}
+                                </div>
+                                <div className="text-base font-bold text-slate-900">{ph.fullName}</div>
+                              </div>
+                              <div className="grid gap-2 sm:grid-cols-2">
+                                <div>
+                                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    {t.sections.regNo}
+                                  </div>
+                                  <div className="font-bold tabular-nums text-slate-900">
+                                    {ph.registrationNumber}
+                                  </div>
+                                </div>
+                                {ph.pharmacyCouncil && (
+                                  <div>
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                      {lang === "hi" ? "फार्मेसी काउंसिल" : "Pharmacy Council"}
+                                    </div>
+                                    <div className="text-xs font-medium text-slate-700">
+                                      {ph.pharmacyCouncil}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
                         );
@@ -927,11 +1020,16 @@ export function PharmacyWebsite({
           </section>
         )}
 
-      {/* Contact */}
+      {/* Contact & Visit Us */}
       <section id="contact" className="border-t border-slate-200 bg-white py-12 md:py-16">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 md:grid-cols-2">
           <div className="space-y-4 text-sm text-slate-700">
-            <h2 className="text-2xl font-bold text-slate-900">{t.sections.contactTitle}</h2>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: primary }}>
+                {lang === "hi" ? "संपर्क और समय" : "Reach The Store"}
+              </span>
+              <h2 className="mt-1 text-2xl font-extrabold text-slate-900">{t.sections.contactTitle}</h2>
+            </div>
             {fullAddress && (
               <div className="flex items-start gap-3">
                 <MapPin className="mt-0.5 h-5 w-5 shrink-0" style={{ color: primary }} />
@@ -939,26 +1037,65 @@ export function PharmacyWebsite({
                   <div className="font-semibold text-slate-900">{t.sections.addressLabel}</div>
                   <p className="text-slate-600">{fullAddress}</p>
                   {mapsUrl && (
-                    <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium hover:underline" style={{ color: primary }}>
+                    <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold hover:underline" style={{ color: primary }}>
                       {t.sections.openMaps} <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
               </div>
             )}
-            {phone && (
+            {(details?.operatingHours || []).length > 0 && (
               <div className="flex items-start gap-3">
-                <Phone className="mt-0.5 h-5 w-5 shrink-0" style={{ color: primary }} />
+                <Clock className="mt-0.5 h-5 w-5 shrink-0" style={{ color: primary }} />
                 <div>
-                  <div className="font-semibold text-slate-900">{t.sections.phoneLabel}</div>
-                  <a href={`tel:${phone}`} className="text-slate-600 hover:underline">{phone}</a>
+                  <div className="font-semibold text-slate-900">{t.sections.hours}</div>
+                  <div className="mt-1 space-y-0.5 text-xs text-slate-600">
+                    {(details?.operatingHours || []).slice(0, 7).map((row) => (
+                      <div key={row.day} className="flex justify-between gap-4">
+                        <span className="font-medium text-slate-700">{row.day}</span>
+                        <span>{row.closed ? t.sections.closed : `${row.open} - ${row.close}`}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              {phone && (
+                <a
+                  href={`tel:${phone}`}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-300 bg-white px-5 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                >
+                  <Phone className="h-3.5 w-3.5" style={{ color: primary }} /> {phone}
+                </a>
+              )}
+              {whatsapp && (
+                <a
+                  href={`https://wa.me/${whatsapp}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-2 rounded-full px-5 text-xs font-bold text-white hover:opacity-90"
+                  style={{ backgroundColor: primary }}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                </a>
+              )}
+            </div>
           </div>
-          <div className={`flex h-48 flex-col items-center justify-center border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500 ${cardRadius}`}>
-            <MapPin className="h-8 w-8 text-slate-300" />
-            <p className="mt-2">{fullAddress || "Location configured in pharmacy details."}</p>
+          <div className={`flex min-h-48 flex-col items-center justify-center border border-slate-200 bg-[#f8f5ef] p-6 text-center text-sm text-slate-600 ${cardRadius}`}>
+            <MapPin className="h-8 w-8" style={{ color: primary }} />
+            <div className="mt-2 font-bold text-slate-900">{name}</div>
+            <p className="mt-1 max-w-sm text-xs text-slate-600">{fullAddress || "Location configured in pharmacy details."}</p>
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                {t.sections.openMaps} <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
           </div>
         </div>
       </section>

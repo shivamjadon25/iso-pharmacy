@@ -165,6 +165,65 @@ export default function PharmacyDashboardPage() {
     publicPrice: "",
     internalPurchasePrice: "",
   });
+  const [medLookupQuery, setMedLookupQuery] = useState("");
+  const [medSuggestions, setMedSuggestions] = useState<
+    {
+      name: string;
+      brandName: string;
+      genericName: string;
+      manufacturer: string;
+      dosageForm: string;
+      strength: string;
+      packSize: string;
+      category: string;
+      source: string;
+    }[]
+  >([]);
+  const [medLookupBusy, setMedLookupBusy] = useState(false);
+
+  useEffect(() => {
+    const q = medLookupQuery.trim();
+    if (!showAddMed || q.length < 2) {
+      setMedSuggestions([]);
+      setMedLookupBusy(false);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      setMedLookupBusy(true);
+      try {
+        const res = await fetch(`/api/medicines/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json().catch(() => ({}));
+        setMedSuggestions(Array.isArray(data?.results) ? data.results : []);
+      } catch {
+        setMedSuggestions([]);
+      } finally {
+        setMedLookupBusy(false);
+      }
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [medLookupQuery, showAddMed]);
+
+  function applyMedicineSuggestion(s: (typeof medSuggestions)[number]) {
+    const autoSku = (s.brandName || s.name)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 18);
+    setNewMed((prev) => ({
+      ...prev,
+      name: s.name || prev.name,
+      sku: prev.sku || `${autoSku}-${Math.floor(100 + Math.random() * 900)}`,
+      genericName: s.genericName || prev.genericName,
+      brandName: s.brandName || prev.brandName,
+      manufacturer: s.manufacturer || prev.manufacturer,
+      strength: s.strength || prev.strength,
+      dosageForm: s.dosageForm || prev.dosageForm,
+      packSize: s.packSize || prev.packSize,
+      category: s.category || prev.category,
+    }));
+    setMedLookupQuery("");
+    setMedSuggestions([]);
+  }
 
   const [preview, setPreview] = useState<any>(null);
   const [publications, setPublications] = useState<any[]>([]);
@@ -973,11 +1032,68 @@ export default function PharmacyDashboardPage() {
               {showAddMed && (
                 <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-xs space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-slate-900">Add New Product</h2>
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">Add New Product</h2>
+                      <p className="text-[11px] text-slate-500">
+                        Search below to auto-fill medicine details from India Catalog, openFDA &amp; NIH RxNorm.
+                      </p>
+                    </div>
                     <button onClick={() => setShowAddMed(false)} className="text-slate-400 hover:text-slate-700">
                       <X className="h-4 w-4" />
                     </button>
                   </div>
+
+                  {/* Smart Medicine Auto-Fill Search */}
+                  <div className="relative">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700" />
+                      <Input
+                        value={medLookupQuery}
+                        onChange={(e) => setMedLookupQuery(e.target.value)}
+                        placeholder="Search medicine name, salt or company (e.g., Dolo, Pan-D, Augmentin, Paracetamol)..."
+                        className="border-emerald-200 bg-[#f4fbf9] pl-9 pr-9 focus:border-emerald-500 focus:bg-white"
+                      />
+                      {medLookupBusy && (
+                        <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-emerald-700" />
+                      )}
+                    </div>
+
+                    {medSuggestions.length > 0 && (
+                      <div className="absolute z-30 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+                        {medSuggestions.map((s, idx) => (
+                          <button
+                            key={`${s.name}-${s.manufacturer}-${idx}`}
+                            type="button"
+                            onClick={() => applyMedicineSuggestion(s)}
+                            className="flex w-full items-start justify-between gap-3 border-b border-slate-100 px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-[#f4fbf9]"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-[#073431]">
+                                {s.name}
+                              </div>
+                              <div className="truncate text-[11px] text-slate-500">
+                                {[s.genericName, s.manufacturer, s.strength, s.packSize]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                s.source === "India Catalog"
+                                  ? "bg-emerald-50 text-emerald-800"
+                                  : s.source === "openFDA"
+                                  ? "bg-blue-50 text-blue-800"
+                                  : "bg-violet-50 text-violet-800"
+                              }`}
+                            >
+                              {s.source}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   <form onSubmit={handleAddMedicine} className="grid gap-3 sm:grid-cols-3">
                     <Input required placeholder="Medicine Name *" value={newMed.name} onChange={(e) => setNewMed({ ...newMed, name: e.target.value })} />
                     <Input required placeholder="SKU *" value={newMed.sku} onChange={(e) => setNewMed({ ...newMed, sku: e.target.value.toUpperCase() })} />
