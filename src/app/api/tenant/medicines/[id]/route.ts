@@ -51,14 +51,6 @@ export async function PATCH(
     const data = medicineUpdateSchema.parse(await req.json());
     await connectDB();
 
-    const existing = await Medicine.findOne(
-      scopedFilter(ctx.activeTenantId, { _id: toObjectId(id) })
-    ).lean();
-
-    if (!existing) {
-      throw new ApiError(404, "Medicine not found", "NOT_FOUND");
-    }
-
     const update: Record<string, unknown> = {
       ...data,
       updatedBy: toObjectId(ctx.userId),
@@ -67,22 +59,27 @@ export async function PATCH(
       update.expiryDate = data.expiryDate ? new Date(data.expiryDate) : null;
     }
 
+    // Single atomic DB round-trip (eliminated extra Medicine.findOne)
     const updated = await Medicine.findOneAndUpdate(
       scopedFilter(ctx.activeTenantId, { _id: toObjectId(id) }),
       { $set: update },
       { new: true }
     ).lean();
 
-    await recordAuditLog({
+    if (!updated) {
+      throw new ApiError(404, "Medicine not found", "NOT_FOUND");
+    }
+
+    // Non-blocking audit log so the Save response returns immediately
+    void recordAuditLog({
       tenantId: ctx.activeTenantId,
       userId: ctx.userId,
       userEmail: ctx.email,
       action: "medicine.update",
       resource: "medicines",
       resourceId: id,
-      before: { name: existing.name, sku: existing.sku, publicPrice: existing.publicPrice },
-      after: { name: updated?.name, sku: updated?.sku, publicPrice: updated?.publicPrice },
-    });
+      after: { name: updated.name, sku: updated.sku, publicPrice: updated.publicPrice },
+    }).catch(() => {});
 
     return NextResponse.json({ medicine: updated });
   } catch (err) {
@@ -122,7 +119,7 @@ export async function DELETE(
         ),
       ]);
 
-      await recordAuditLog({
+      void recordAuditLog({
         tenantId: ctx.activeTenantId,
         userId: ctx.userId,
         userEmail: ctx.email,
@@ -131,7 +128,7 @@ export async function DELETE(
         resourceId: id,
         before: { name: deleted.name, sku: deleted.sku },
         severity: "warning",
-      });
+      }).catch(() => {});
 
       return NextResponse.json({ ok: true, id, permanent: true });
     }

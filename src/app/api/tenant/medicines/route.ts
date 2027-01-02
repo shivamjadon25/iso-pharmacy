@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB, toObjectId } from "@/lib/db";
 import { requireTenantContext, scopedFilter } from "@/lib/tenant/context";
@@ -102,64 +103,73 @@ export async function POST(req: NextRequest) {
     const data = medicineSchema.parse(await req.json());
     await connectDB();
 
-    // Enforce plan medicine limit
-    const sub = await Subscription.findOne(
-      scopedFilter(ctx.activeTenantId, {})
-    )
-      .sort({ createdAt: -1 })
-      .lean();
+    // Parallelize subscription lookup & current medicine count to avoid sequential Atlas round-trips
+    const [sub, currentCount] = await Promise.all([
+      Subscription.findOne(scopedFilter(ctx.activeTenantId, {}))
+        .select("planKey")
+        .sort({ createdAt: -1 })
+        .lean(),
+      Medicine.countDocuments(scopedFilter(ctx.activeTenantId, { archived: false })),
+    ]);
+
     if (sub) {
-      const plan = await SubscriptionPlan.findOne({ key: sub.planKey }).lean();
-      if (plan) {
-        const count = await Medicine.countDocuments(
-          scopedFilter(ctx.activeTenantId, { archived: false })
+      const plan = await SubscriptionPlan.findOne({ key: sub.planKey })
+        .select("medicineLimit")
+        .lean();
+      if (plan && currentCount >= plan.medicineLimit) {
+        throw new ApiError(
+          403,
+          `Plan limit reached (${plan.medicineLimit} medicines). Upgrade your plan to add more.`,
+          "PLAN_LIMIT_REACHED"
         );
-        if (count >= plan.medicineLimit) {
-          throw new ApiError(
-            403,
-            `Plan limit reached (${plan.medicineLimit} medicines). Upgrade your plan to add more.`,
-            "PLAN_LIMIT_REACHED"
-          );
-        }
       }
     }
 
-    const medicine = await Medicine.create({
-      tenantId: toObjectId(ctx.activeTenantId),
-      name: data.name,
-      brandName: data.brandName,
-      genericName: data.genericName,
-      manufacturer: data.manufacturer,
-      strength: data.strength,
-      dosageForm: data.dosageForm,
-      packSize: data.packSize,
-      category: data.category,
-      sku: data.sku,
-      batchNumber: data.batchNumber,
-      expiryDate: data.expiryDate ? new Date(data.expiryDate) : null,
-      internalPurchasePrice: data.internalPurchasePrice ?? null,
-      supplierName: data.supplierName,
-      internalNotes: data.internalNotes,
-      publicPrice: data.publicPrice ?? null,
-      priceCategory: data.priceCategory,
-      publishable: data.publishable,
-      createdBy: toObjectId(ctx.userId),
-      updatedBy: toObjectId(ctx.userId),
-    });
+    // Pre-generate ID so Medicine creation and initial stock creation run in parallel
+    const medObjectId = new mongoose.Types.ObjectId();
+    const tenantObjectId = toObjectId(ctx.activeTenantId);
+    const userObjectId = toObjectId(ctx.userId);
+    const expiryDate = data.expiryDate ? new Date(data.expiryDate) : null;
 
-    const stock = await updateInternalStockAtomic({
-      tenantId: ctx.activeTenantId,
-      medicineId: String(medicine._id),
-      userId: ctx.userId,
-      quantity: data.quantity ?? 0,
-      reorderLevel: data.reorderLevel ?? 10,
-      batchNumber: data.batchNumber,
-      expiryDate: data.expiryDate ? new Date(data.expiryDate) : null,
-      movementType: "initial",
-      reason: "Initial medicine creation",
-    });
+    const [medicine, stock] = await Promise.all([
+      Medicine.create({
+        _id: medObjectId,
+        tenantId: tenantObjectId,
+        name: data.name,
+        brandName: data.brandName,
+        genericName: data.genericName,
+        manufacturer: data.manufacturer,
+        strength: data.strength,
+        dosageForm: data.dosageForm,
+        packSize: data.packSize,
+        category: data.category,
+        sku: data.sku,
+        batchNumber: data.batchNumber,
+        expiryDate,
+        internalPurchasePrice: data.internalPurchasePrice ?? null,
+        supplierName: data.supplierName,
+        internalNotes: data.internalNotes,
+        publicPrice: data.publicPrice ?? null,
+        priceCategory: data.priceCategory,
+        publishable: data.publishable,
+        createdBy: userObjectId,
+        updatedBy: userObjectId,
+      }),
+      updateInternalStockAtomic({
+        tenantId: ctx.activeTenantId,
+        medicineId: String(medObjectId),
+        userId: ctx.userId,
+        quantity: data.quantity ?? 0,
+        reorderLevel: data.reorderLevel ?? 10,
+        batchNumber: data.batchNumber,
+        expiryDate,
+        movementType: "initial",
+        reason: "Initial medicine creation",
+      }),
+    ]);
 
-    await recordAuditLog({
+    // Non-blocking audit log so the Save response returns immediately
+    void recordAuditLog({
       tenantId: ctx.activeTenantId,
       userId: ctx.userId,
       userEmail: ctx.email,
@@ -167,7 +177,7 @@ export async function POST(req: NextRequest) {
       resource: "medicines",
       resourceId: String(medicine._id),
       after: { name: medicine.name, sku: medicine.sku },
-    });
+    }).catch(() => {});
 
     return NextResponse.json(
       { medicine: { ...medicine.toObject(), id: String(medicine._id), stock } },
