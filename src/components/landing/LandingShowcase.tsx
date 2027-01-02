@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { BUILT_IN_TEMPLATES } from "@/lib/constants";
 import { LiveTemplateCard } from "@/components/templates/LiveTemplateCard";
+import { usePlatformLang } from "@/components/landing/PlatformLangContext";
 import {
   PastelBarChart,
   PastelDonutChart,
@@ -98,7 +99,7 @@ export function DashboardShowcase() {
                 +
               </div>
               <span className="text-xs font-bold text-[#073431]">
-                Sharma Medical
+                Your Medical Store
               </span>
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
@@ -324,7 +325,7 @@ export function DashboardShowcase() {
                 <div className="sm:col-span-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-[#f4fbf9] p-6">
                   <QrCode className="h-24 w-24 text-[#073431]" />
                   <span className="mt-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    sharma-medical.isomorphic.in
+                    your-pharmacy.pharmacy.isomorphic.in
                   </span>
                 </div>
                 <div className="sm:col-span-7 space-y-3">
@@ -356,6 +357,7 @@ export function DashboardShowcase() {
 }
 
 export function TemplateGallerySection() {
+  const { t } = usePlatformLang();
   const [filter, setFilter] = useState<"all" | "retail" | "hospital">("all");
   const retailCount = BUILT_IN_TEMPLATES.filter((t) => t.category === "retail").length;
   const hospitalCount = BUILT_IN_TEMPLATES.filter((t) => t.category === "hospital").length;
@@ -370,17 +372,23 @@ export function TemplateGallerySection() {
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            Template Library
+            {t("Template Library", "वेबसाइट डिज़ाइन गैलरी")}
           </span>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#073431] sm:text-4xl">
-            {BUILT_IN_TEMPLATES.length} Modern, Mobile-First Designs
+            {t(
+              `${BUILT_IN_TEMPLATES.length} Modern, Mobile-First Designs`,
+              `${BUILT_IN_TEMPLATES.length} आधुनिक, मोबाइल-फ्रेंडली डिज़ाइन`
+            )}
           </h2>
           <p className="mt-2 max-w-xl text-sm text-slate-600">
-            Auto-sliding previews in English &amp; Hindi with integrated owner portraits, shop photo galleries, and published stock catalogues. Hover any template to pause.
+            {t(
+              "Auto-sliding previews in English & Hindi with integrated owner portraits, shop photo galleries, and published stock catalogues. Hover any template to pause.",
+              "अंग्रेज़ी व हिंदी में अपने-आप चलने वाले प्रीव्यू: मालिक की फोटो, दुकान की तस्वीरों और प्रकाशित स्टॉक सूची के साथ। रोकने के लिए किसी भी डिज़ाइन पर कर्सर रखें।"
+            )}
           </p>
         </div>
 
-        <div className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-xs">
+        <div className="inline-flex flex-wrap rounded-full border border-slate-200 bg-white p-1 shadow-xs">
           {(["all", "retail", "hospital"] as const).map((f) => (
             <button
               key={f}
@@ -393,10 +401,10 @@ export function TemplateGallerySection() {
               }`}
             >
               {f === "all"
-                ? `All (${BUILT_IN_TEMPLATES.length})`
+                ? t(`All (${BUILT_IN_TEMPLATES.length})`, `सभी (${BUILT_IN_TEMPLATES.length})`)
                 : f === "retail"
-                ? `Retail (${retailCount})`
-                : `Hospital (${hospitalCount})`}
+                ? t(`Retail (${retailCount})`, `रिटेल (${retailCount})`)
+                : t(`Hospital (${hospitalCount})`, `अस्पताल (${hospitalCount})`)}
             </button>
           ))}
         </div>

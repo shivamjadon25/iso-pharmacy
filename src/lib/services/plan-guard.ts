@@ -29,7 +29,8 @@ export function getPlanCapabilitiesByKey(planKey: string) {
   const isBasic = key === "basic";
   const isHospital = key === "premium" || key === "hospital";
   return {
-    excelAllowed: !isBasic,
+    // Excel upload & weekly reminders are now included in ALL plans (including Basic)
+    excelAllowed: true,
     rollbackAllowed: !isBasic,
     hospitalDisclosuresAllowed: isHospital,
   };

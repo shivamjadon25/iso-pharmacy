@@ -367,6 +367,7 @@ export interface IOnboardingInquiry {
   issuingAuthority?: string;
   pharmacistName?: string;
   pharmacistRegNumber?: string;
+  pharmacistPhotoUrl?: string;
   pharmacistCouncil?: string;
   publicDisplayConsent?: boolean;
   // Hospital extra fields
@@ -409,6 +410,7 @@ const OnboardingInquirySchema = new Schema<IOnboardingInquiry>(
     issuingAuthority: { type: String, default: "", trim: true, maxlength: 200 },
     pharmacistName: { type: String, default: "", trim: true, maxlength: 160 },
     pharmacistRegNumber: { type: String, default: "", trim: true, maxlength: 100 },
+    pharmacistPhotoUrl: { type: String, default: "", trim: true, maxlength: 500 },
     pharmacistCouncil: { type: String, default: "", trim: true, maxlength: 160 },
     publicDisplayConsent: { type: Boolean, default: false },
     hospitalName: { type: String, default: "", trim: true, maxlength: 200 },

@@ -39,6 +39,7 @@ const inquirySchema = z.object({
   issuingAuthority: z.string().trim().max(200).optional().default(""),
   pharmacistName: z.string().trim().max(160).optional().default(""),
   pharmacistRegNumber: z.string().trim().max(100).optional().default(""),
+  pharmacistPhotoUrl: z.string().trim().max(500).optional().default(""),
   pharmacistCouncil: z.string().trim().max(160).optional().default(""),
   publicDisplayConsent: z.boolean().optional().default(false),
   hospitalName: z.string().trim().max(200).optional().default(""),

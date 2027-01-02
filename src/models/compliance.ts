@@ -62,6 +62,7 @@ export interface IPharmacist {
   registrationNumber: string;
   pharmacyCouncil: string;
   photoFileId?: Types.ObjectId | null;
+  photoUrl?: string | null;
   certificateFileId?: Types.ObjectId | null;
   publicDisplayConsent: boolean;
   consentRecordedAt?: Date | null;
@@ -85,6 +86,7 @@ const PharmacistSchema = new Schema<IPharmacist>(
       trim: true,
     },
     photoFileId: { type: Schema.Types.ObjectId, ref: "UploadedFile", default: null },
+    photoUrl: { type: String, default: null },
     certificateFileId: { type: Schema.Types.ObjectId, ref: "UploadedFile", default: null },
     publicDisplayConsent: { type: Boolean, default: false },
     consentRecordedAt: { type: Date, default: null },

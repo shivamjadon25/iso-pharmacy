@@ -136,3 +136,288 @@ body {
 .iso-templates-track:hover {
   animation-play-state: paused;
 }
+
+@keyframes isoBorderSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes isoMandateBreath {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      0 18px 46px -12px rgba(7, 52, 49, 0.32),
+      0 0 28px 2px rgba(16, 185, 129, 0.25);
+  }
+  50% {
+    transform: scale(1.032);
+    box-shadow:
+      0 30px 72px -12px rgba(7, 52, 49, 0.48),
+      0 0 54px 10px rgba(16, 185, 129, 0.45),
+      0 0 90px 16px rgba(220, 245, 176, 0.42);
+  }
+}
+
+.iso-mandate-spotlight {
+  position: relative;
+  padding: 3px;
+  overflow: hidden;
+  border-radius: 1.65rem;
+  animation: isoMandateBreath 2.2s ease-in-out 5;
+  box-shadow:
+    0 16px 40px -14px rgba(7, 52, 49, 0.28),
+    0 0 22px 1px rgba(16, 185, 129, 0.22);
+  will-change: transform, box-shadow;
+}
+
+.iso-mandate-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(
+    from 0deg,
+    #073431,
+    #10b981,
+    #dcf5b0,
+    #fbbf24,
+    #10b981,
+    #073431
+  );
+  animation: isoBorderSpin 4s linear 5;
+  z-index: 0;
+}
+
+.iso-mandate-spotlight:hover,
+.iso-mandate-spotlight:hover::before {
+  animation-play-state: paused;
+}
+
+@keyframes isoMandateShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%, 100% {
+    transform: translateX(300%) skewX(-22deg);
+  }
+}
+
+.iso-mandate-shimmer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(220, 245, 176, 0.42),
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  animation: isoMandateShimmer 2s ease-in-out 5;
+}
+
+@keyframes isoBtnGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(220, 245, 176, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 18px 4px rgba(220, 245, 176, 0.85);
+  }
+}
+
+.iso-btn-glow {
+  animation: isoBtnGlow 1.8s ease-in-out 5;
+}
+
+@keyframes isoHeadlineIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.iso-headline-in {
+  animation: isoHeadlineIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iso-mandate-spotlight,
+  .iso-mandate-spotlight::before,
+  .iso-mandate-shimmer,
+  .iso-btn-glow,
+  .iso-headline-in {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   Dark Mode Theme (scoped under html.dark)
+   Rich deep-emerald slate studio palette
+   ============================================================ */
+html.dark {
+  --background: #0a1211;
+  --foreground: #e6f2ee;
+  --muted: #98b2aa;
+  --border: #1e3531;
+  --surface: #111f1d;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background: #0a1211;
+  color: #e6f2ee;
+}
+
+/* Surfaces */
+html.dark header {
+  background-color: #0d1716 !important;
+  border-color: #1e3531 !important;
+}
+
+html.dark .bg-white,
+html.dark footer.bg-white {
+  background-color: #111f1d !important;
+}
+
+html.dark section.bg-white {
+  background-color: #0a1211 !important;
+}
+
+html.dark .bg-\[\#f4fbf9\],
+html.dark .bg-\[\#f6fbf9\],
+html.dark .bg-\[\#f8fbfa\] {
+  background-color: #0e1a18 !important;
+}
+
+html.dark .bg-\[\#e2f2ed\] {
+  background-color: #0d1b18 !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-100 {
+  background-color: #162624 !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-\[\#e9f7f3\] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .bg-blue-50 {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+
+html.dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+
+/* Borders */
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/60,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-emerald-900\/10,
+html.dark .border-emerald-950\/10 {
+  border-color: #1f3632 !important;
+}
+
+html.dark .border-amber-300\/80,
+html.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.dark .border-blue-200 {
+  border-color: rgba(59, 130, 246, 0.32) !important;
+}
+
+/* Typography */
+html.dark .text-\[\#073431\] {
+  color: #e6f6f0 !important;
+}
+
+/* Keep dark text inside bright lime/white/amber pill buttons */
+html.dark .bg-\[\#dcf5b0\],
+html.dark .bg-\[\#dcf5b0\].text-\[\#073431\],
+html.dark .bg-amber-400,
+html.dark .bg-amber-400.text-\[\#073431\],
+html.dark .iso-btn-glow {
+  color: #073431 !important;
+}
+
+html.dark .iso-btn-glow {
+  background-color: #dcf5b0 !important;
+}
+
+/* Make all primary dark-green CTA buttons pop brightly in dark mode */
+html.dark a.bg-\[\#073431\],
+html.dark button.bg-\[\#073431\] {
+  background-color: #dcf5b0 !important;
+  color: #073431 !important;
+  box-shadow: 0 8px 26px -6px rgba(220, 245, 176, 0.35) !important;
+}
+
+html.dark a.bg-\[\#073431\]:hover,
+html.dark button.bg-\[\#073431\]:hover {
+  background-color: #e8f9c8 !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #e6f2ee !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #b4cbc4 !important;
+}
+
+html.dark .text-slate-500 {
+  color: #8aa59d !important;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800 {
+  color: #5eead4 !important;
+}
+
+html.dark .text-blue-800 {
+  color: #93c5fd !important;
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fde68a !important;
+}
+
+/* Make the JPEG IsoPharmacy logo crisp on dark header & footer */
+html.dark header img[src="/brand/isopharmacy-logo.jpg"],
+html.dark footer img[src="/brand/isopharmacy-logo.jpg"] {
+  mix-blend-mode: normal !important;
+  background-color: #ffffff;
+  border-radius: 0.5rem;
+  padding: 2px 6px;
+}
+
+html.dark footer img[src="/brand/isomorphic-logo.png"] {
+  background-color: #ffffff;
+  border-radius: 0.375rem;
+  padding: 2px 5px;
+}
+
+/* Template carousel edge fades match dark background */
+html.dark .from-white {
+  --tw-gradient-from: #0a1211 var(--tw-gradient-from-position) !important;
+}

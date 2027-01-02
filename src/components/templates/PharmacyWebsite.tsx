@@ -97,6 +97,7 @@ export interface PublicSitePayload {
     pharmacyCouncil: string;
     verificationStatus: string;
     isPrimary: boolean;
+    photoUrl?: string | null;
   }[];
   catalogue: PublicCatalogueData;
 }
@@ -214,8 +215,28 @@ export function PharmacyWebsite({
   const showGallery =
     settings?.showShopGallery !== false && shopPhotos.length > 0;
 
+  const isDemoSite =
+    !previewOnly &&
+    (tenant.slug === "sharma-medical-agra" ||
+      tenant.slug === "city-hospital-pharmacy");
+
   return (
     <div style={{ fontFamily }} className="min-h-screen bg-[#f8fafc] text-slate-900">
+      {isDemoSite && (
+        <div className="bg-[#073431] px-4 py-2 text-white">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 text-xs">
+            <a
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold text-white hover:bg-white/20 transition-colors"
+            >
+              ← Back to IsoPharmacy
+            </a>
+            <span className="hidden text-emerald-100/80 sm:inline">
+              Live Demo Preview ({isHospital ? "Hospital Pharmacy" : "Retail Medical Shop"})
+            </span>
+          </div>
+        </div>
+      )}
       {/* Clean interactive header: fixes stuck selection focus & adds mobile drawer */}
       <SiteHeader
         name={name}
@@ -849,11 +870,6 @@ export function PharmacyWebsite({
               <h2 className="text-2xl font-bold text-slate-900">
                 {lang === "hi" ? "फार्मेसी एवं पंजीकरण विवरण" : "Pharmacy & Registration Details"}
               </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {lang === "hi"
-                  ? "प्लेटफ़ॉर्म समीक्षा सरकारी अनुमोदन या प्रमाणन नहीं है।"
-                  : "Platform review status does not constitute government approval or certification."}
-              </p>
               <div className="mt-6 grid gap-6 md:grid-cols-2">
                 {settings?.showLicenceSection !== false && licences.length > 0 && (
                   <div className={`border border-slate-200 bg-white p-6 ${cardRadius}`}>
@@ -861,8 +877,11 @@ export function PharmacyWebsite({
                     <div className="mt-4 space-y-3">
                       {licences.map((lic) => (
                         <div key={lic.licenceNumber} className="rounded-lg bg-slate-50 p-3 text-sm">
-                          <div className="flex justify-between gap-2"><strong>{lic.licenceNumber}</strong><Badge variant="outline">{t.verification[lic.verificationStatus] || VERIFICATION_LABEL[lic.verificationStatus] || lic.verificationStatus}</Badge></div>
+                          <div className="font-semibold text-slate-900">{lic.licenceNumber}</div>
                           <div className="text-xs text-slate-600 mt-1">{lic.licenceType} • {lic.holderName}</div>
+                          {lic.issuingAuthority && (
+                            <div className="text-[11px] text-slate-500 mt-0.5">{lic.issuingAuthority}</div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -872,12 +891,34 @@ export function PharmacyWebsite({
                   <div className={`border border-slate-200 bg-white p-6 ${cardRadius}`}>
                     <h3 className="flex items-center gap-2 text-base font-semibold"><UserCheck className="h-4 w-4" style={{ color: primary }} /> {t.sections.pharmacistTitle}</h3>
                     <div className="mt-4 space-y-3">
-                      {pharmacists.map((ph) => (
-                        <div key={ph.registrationNumber} className="rounded-lg bg-slate-50 p-3 text-sm">
-                          <div className="flex justify-between gap-2"><strong>{ph.fullName}</strong><Badge variant="outline">{t.verification[ph.verificationStatus] || VERIFICATION_LABEL[ph.verificationStatus] || ph.verificationStatus}</Badge></div>
-                          <div className="text-xs text-slate-600 mt-1">{t.sections.regNo}: {ph.registrationNumber}</div>
-                        </div>
-                      ))}
+                      {pharmacists.map((ph) => {
+                        const phPhoto = safeExternalUrl(ph.photoUrl || undefined);
+                        return (
+                          <div key={ph.registrationNumber} className="flex items-center gap-3.5 rounded-lg bg-slate-50 p-3 text-sm">
+                            {phPhoto ? (
+                              <img
+                                src={phPhoto}
+                                alt={ph.fullName}
+                                className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 object-cover object-top bg-white"
+                              />
+                            ) : (
+                              <div
+                                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-base font-bold text-white"
+                                style={{ backgroundColor: primary }}
+                              >
+                                {ph.fullName.slice(0, 1).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold text-slate-900">{ph.fullName}</div>
+                              <div className="text-xs text-slate-600 mt-0.5">{t.sections.regNo}: {ph.registrationNumber}</div>
+                              {ph.pharmacyCouncil && (
+                                <div className="text-[11px] text-slate-500 mt-0.5">{ph.pharmacyCouncil}</div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

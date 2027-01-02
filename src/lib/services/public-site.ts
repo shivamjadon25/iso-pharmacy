@@ -37,7 +37,7 @@ export async function getPublicSiteData(slug: string, opts?: {
         publicDisplayConsent: true,
       })
         .select(
-          "fullName registrationNumber pharmacyCouncil verificationStatus isPrimary photoFileId"
+          "fullName registrationNumber pharmacyCouncil verificationStatus isPrimary photoFileId photoUrl"
         )
         .sort({ isPrimary: -1 })
         .lean(),
@@ -77,6 +77,7 @@ export async function getPublicSiteData(slug: string, opts?: {
       pharmacyCouncil: p.pharmacyCouncil,
       verificationStatus: p.verificationStatus,
       isPrimary: p.isPrimary,
+      photoUrl: p.photoUrl || null,
     })),
     catalogue,
   };

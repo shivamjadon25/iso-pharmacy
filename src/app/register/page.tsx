@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { OperatingHoursPicker } from "@/components/ui/operating-hours-picker";
-import { MandateTicker } from "@/components/landing/MandateTicker";
 import { LiveTemplateCard } from "@/components/templates/LiveTemplateCard";
 import { BUILT_IN_TEMPLATES, DEFAULT_PLAN_DEFINITIONS } from "@/lib/constants";
 import { formatInr } from "@/lib/utils";
@@ -17,6 +16,7 @@ import { formatInr } from "@/lib/utils";
 export default function RegisterInquiryPage() {
   const [pharmacyType, setPharmacyType] = useState<"retail" | "hospital">("retail");
   const [tplFilter, setTplFilter] = useState<"all" | "retail" | "hospital">("all");
+  const [lockedPlan, setLockedPlan] = useState<string | null>(null);
   const [plans, setPlans] = useState<readonly any[]>(DEFAULT_PLAN_DEFINITIONS);
   const [form, setForm] = useState({
     pharmacyName: "",
@@ -44,6 +44,7 @@ export default function RegisterInquiryPage() {
     issuingAuthority: "Food Safety and Drug Administration, Uttar Pradesh",
     pharmacistName: "",
     pharmacistRegNumber: "",
+    pharmacistPhotoUrl: "",
     pharmacistCouncil: "Uttar Pradesh Pharmacy Council",
     publicDisplayConsent: false,
     hospitalName: "",
@@ -60,6 +61,23 @@ export default function RegisterInquiryPage() {
     setForm((prev) => ({ ...prev, [k]: v }));
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const planParam = params.get("plan");
+    const billingParam = params.get("billing");
+    if (planParam === "basic" || planParam === "standard" || planParam === "premium") {
+      setLockedPlan(planParam);
+      setForm((prev) => ({
+        ...prev,
+        preferredPlanKey: planParam,
+        preferredBillingCycle: billingParam === "annual" ? "annual" : "monthly",
+      }));
+      if (planParam === "premium") {
+        setPharmacyType("hospital");
+        setTplFilter("hospital");
+        setForm((prev) => ({ ...prev, preferredTemplateKey: "apex-medcenter" }));
+      }
+    }
+
     fetch("/api/public/plans")
       .then((r) => r.json())
       .then((d) => {
@@ -106,7 +124,6 @@ export default function RegisterInquiryPage() {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[#f4fbf9]">
-      <MandateTicker />
       <div className="px-3 py-6 sm:px-4 sm:py-12">
         <div className="mx-auto w-full max-w-4xl">
         <Link
@@ -341,6 +358,14 @@ export default function RegisterInquiryPage() {
                         <Label>Pharmacist Reg. Number</Label>
                         <Input value={form.pharmacistRegNumber} onChange={(e) => set("pharmacistRegNumber", e.target.value)} />
                       </div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label>Pharmacist Photo URL (Required under UPFSDA Order 838)</Label>
+                        <Input
+                          value={form.pharmacistPhotoUrl}
+                          onChange={(e) => set("pharmacistPhotoUrl", e.target.value)}
+                          placeholder="Paste photo link (Google Drive/URL) or send directly on WhatsApp"
+                        />
+                      </div>
                       <label className="flex items-start gap-2.5 text-xs text-slate-600 sm:col-span-2">
                         <input
                           type="checkbox"
@@ -439,48 +464,65 @@ export default function RegisterInquiryPage() {
                           6. Choose Your Plan &amp; Billing
                         </h3>
                         <p className="text-xs text-slate-500">
-                          All prices are exclusive of 18% GST. Switch to Yearly for <strong>first 3 months free (valid till 31 March 2027 only)</strong>.
+                          {process.env.NEXT_PUBLIC_GST_NUMBER
+                            ? `Prices exclude 18% GST (GSTIN: ${process.env.NEXT_PUBLIC_GST_NUMBER}). `
+                            : "Simple transparent pricing. "}
+                          On Yearly, pay for 9 months and get <strong>12 full months (first 3 months free, till 31 March 2027)</strong>.
                         </p>
                       </div>
 
-                      <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-1">
-                        <button
-                          type="button"
-                          onClick={() => set("preferredBillingCycle", "monthly")}
-                          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                            form.preferredBillingCycle === "monthly"
-                              ? "bg-[#073431] text-white shadow-xs"
-                              : "text-slate-600 hover:text-[#073431]"
-                          }`}
-                        >
-                          Monthly
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => set("preferredBillingCycle", "annual")}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                            form.preferredBillingCycle === "annual"
-                              ? "bg-[#073431] text-white shadow-xs"
-                              : "text-slate-600 hover:text-[#073431]"
-                          }`}
-                        >
-                          Yearly
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              form.preferredBillingCycle === "annual"
-                                ? "bg-amber-400 text-[#073431]"
-                                : "bg-amber-100 text-amber-800"
+                      <div className="flex flex-wrap items-center gap-2">
+                        {lockedPlan && (
+                          <button
+                            type="button"
+                            onClick={() => setLockedPlan(null)}
+                            className="text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-[#073431]"
+                          >
+                            Change plan
+                          </button>
+                        )}
+                        <div className={`inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-1 ${lockedPlan ? "opacity-60 pointer-events-none" : ""}`}>
+                          <button
+                            type="button"
+                            disabled={Boolean(lockedPlan)}
+                            onClick={() => set("preferredBillingCycle", "monthly")}
+                            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
+                              form.preferredBillingCycle === "monthly"
+                                ? "bg-[#073431] text-white shadow-xs"
+                                : "text-slate-600 hover:text-[#073431]"
                             }`}
                           >
-                            3 Mo Free
-                          </span>
-                        </button>
+                            Monthly
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(lockedPlan)}
+                            onClick={() => set("preferredBillingCycle", "annual")}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
+                              form.preferredBillingCycle === "annual"
+                                ? "bg-[#073431] text-white shadow-xs"
+                                : "text-slate-600 hover:text-[#073431]"
+                            }`}
+                          >
+                            Yearly
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                form.preferredBillingCycle === "annual"
+                                  ? "bg-amber-400 text-[#073431]"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              3 Mo Free
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     <div className="grid gap-3 md:grid-cols-3">
                       {plans.map((p: any) => {
                         const isSelected = form.preferredPlanKey === p.key;
+                        const isDisabled = Boolean(lockedPlan && lockedPlan !== p.key);
                         const isYearly = form.preferredBillingCycle === "annual";
                         const price = isYearly ? p.annualPriceInr : p.monthlyPriceInr;
                         const originalYearly = p.monthlyPriceInr * 12;
@@ -489,10 +531,13 @@ export default function RegisterInquiryPage() {
                           <button
                             key={p.key}
                             type="button"
+                            disabled={isDisabled}
                             onClick={() => set("preferredPlanKey", p.key)}
                             className={`relative flex flex-col items-start rounded-2xl border-2 p-4 text-left transition-all ${
                               isSelected
                                 ? "border-[#073431] bg-[#eef7f5] shadow-sm"
+                                : isDisabled
+                                ? "border-slate-200 bg-slate-50 opacity-45 cursor-not-allowed"
                                 : "border-slate-200 bg-white hover:border-slate-300"
                             }`}
                           >
@@ -520,13 +565,15 @@ export default function RegisterInquiryPage() {
                                 {formatInr(price)}
                               </span>
                               <span className="text-[11px] font-medium text-slate-500">
-                                + GST / {isYearly ? "yr" : "mo"}
+                                {process.env.NEXT_PUBLIC_GST_NUMBER ? "+ GST / " : "/ "}
+                                {isYearly ? "12 mo" : "mo"}
                               </span>
                             </div>
 
                             {isYearly && originalYearly > price && (
-                              <span className="text-[10px] text-slate-500 line-through">
-                                {formatInr(originalYearly)}
+                              <span className="text-[10px] text-slate-500">
+                                <span className="line-through mr-1">{formatInr(originalYearly)}</span>
+                                Pay 9 mo ({formatInr(p.monthlyPriceInr)} × 9)
                               </span>
                             )}
 
