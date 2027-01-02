@@ -16,6 +16,7 @@ import { formatInr } from "@/lib/utils";
 export default function RegisterInquiryPage() {
   const [pharmacyType, setPharmacyType] = useState<"retail" | "hospital">("retail");
   const [tplFilter, setTplFilter] = useState<"all" | "retail" | "hospital">("all");
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [lockedPlan, setLockedPlan] = useState<string | null>(null);
   const [plans, setPlans] = useState<readonly any[]>(DEFAULT_PLAN_DEFINITIONS);
   const [form, setForm] = useState({
@@ -59,6 +60,26 @@ export default function RegisterInquiryPage() {
 
   const set = (k: keyof typeof form, v: string | boolean) =>
     setForm((prev) => ({ ...prev, [k]: v }));
+
+  function goToStep(next: 1 | 2 | 3) {
+    setError("");
+    if (next > 1) {
+      if (!form.pharmacyName.trim() || !form.ownerName.trim() || !form.email.trim() || !form.phone.trim()) {
+        setError("Please fill in Pharmacy Name, Owner Name, Email, and Phone before continuing.");
+        setStep(1);
+        return;
+      }
+      if (!form.addressLine1.trim() || !form.city.trim() || !form.pinCode.trim()) {
+        setError("Please fill in Street Address, City, and PIN Code before continuing.");
+        setStep(1);
+        return;
+      }
+    }
+    setStep(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -173,7 +194,31 @@ export default function RegisterInquiryPage() {
                 </CardDescription>
               </CardHeader>
 
-              <CardContent>
+              <CardContent className="pt-6">
+                {/* Clean 3-Step Progress Bar */}
+                <div className="mb-6 grid grid-cols-3 gap-2">
+                  {[
+                    { n: 1 as const, label: "1. Shop Info" },
+                    { n: 2 as const, label: "2. Licence" },
+                    { n: 3 as const, label: "3. Design & Plan" },
+                  ].map((s) => (
+                    <button
+                      key={s.n}
+                      type="button"
+                      onClick={() => goToStep(s.n)}
+                      className={`rounded-xl border px-2 py-2.5 text-center text-[11px] font-bold transition-all sm:text-xs ${
+                        step === s.n
+                          ? "border-[#073431] bg-[#073431] text-white shadow-xs"
+                          : step > s.n
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                          : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
                 <form onSubmit={handleSubmit} className="space-y-8">
                   {error && (
                     <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
@@ -181,6 +226,8 @@ export default function RegisterInquiryPage() {
                     </div>
                   )}
 
+                  {/* STEP 1: TYPE, BASIC INFO & ADDRESS */}
+                  <div className={step === 1 ? "space-y-6" : "hidden"}>
                   {/* 1. PHARMACY TYPE */}
                   <section className="space-y-3">
                     <h3 className="text-sm font-bold text-[#073431]">
@@ -311,7 +358,7 @@ export default function RegisterInquiryPage() {
                       </div>
                       <div className="space-y-1.5">
                         <Label>Preferred Website Name</Label>
-                        <Input value={form.preferredSubdomain} onChange={(e) => set("preferredSubdomain", e.target.value)} placeholder="e.g., sharma-medical" />
+                        <Input value={form.preferredSubdomain} onChange={(e) => set("preferredSubdomain", e.target.value)} placeholder="e.g., city-medical" />
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label>Operating Hours</Label>
@@ -331,8 +378,21 @@ export default function RegisterInquiryPage() {
                     </div>
                   </section>
 
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#073431] px-7 text-sm font-semibold text-white shadow-xs hover:opacity-90"
+                    >
+                      Continue to Licence &amp; Pharmacist →
+                    </button>
+                  </div>
+                  </div>
+
+                  {/* STEP 2: LICENCE & PHARMACIST (OPTIONAL) */}
+                  <div className={step === 2 ? "space-y-6" : "hidden"}>
                   {/* 4. LICENCE & PHARMACIST (OPTIONAL) */}
-                  <section className="space-y-4 border-t border-slate-100 pt-6">
+                  <section className="space-y-4">
                     <div>
                       <h3 className="text-sm font-bold text-[#073431]">
                         4. Licence &amp; Pharmacist Details (Optional to start)
@@ -380,8 +440,29 @@ export default function RegisterInquiryPage() {
                     </div>
                   </section>
 
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      ← Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[#073431] px-7 text-sm font-semibold text-white shadow-xs hover:opacity-90"
+                    >
+                      Continue to Design &amp; Plan →
+                    </button>
+                  </div>
+                  </div>
+
+                  {/* STEP 3: TEMPLATE & PLAN (LAZILY MOUNTED FOR FAST INITIAL LOAD) */}
+                  {step === 3 && (
+                  <div className="space-y-8">
                   {/* 5. PREFERRED TEMPLATE */}
-                  <section className="space-y-4 border-t border-slate-100 pt-6">
+                  <section className="space-y-4">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-bold text-[#073431]">
@@ -586,18 +667,29 @@ export default function RegisterInquiryPage() {
                     </div>
                   </section>
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#073431] text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-60"
-                  >
-                    {loading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                    {loading ? "Submitting Request..." : "Submit Website Request"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="inline-flex h-12 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      ← Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#073431] px-6 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-60"
+                    >
+                      {loading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                      {loading ? "Submitting Request..." : "Submit Website Request"}
+                    </button>
+                  </div>
+                  </div>
+                  )}
                 </form>
 
                 <p className="mt-4 text-center text-xs text-slate-500">

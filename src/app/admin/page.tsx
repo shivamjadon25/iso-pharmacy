@@ -16,6 +16,8 @@ import {
   SlidersHorizontal,
   ExternalLink,
   Eye,
+  EyeOff,
+  KeyRound,
   Monitor,
   Smartphone,
   Check,
@@ -285,8 +287,19 @@ export default function SuperAdminPage() {
   const [superAdmins, setSuperAdmins] = useState<any[]>([]);
   const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
   const [newAdminPwError, setNewAdminPwError] = useState("");
-  const [newOwner, setNewOwner] = useState({ name: "", email: "", password: "" });
+  const [newOwner, setNewOwner] = useState({ name: "", email: "", phone: "", password: "" });
   const [newOwnerPwError, setNewOwnerPwError] = useState("");
+  const [showNewOwnerPw, setShowNewOwnerPw] = useState(false);
+  const [editingOwner, setEditingOwner] = useState<{
+    userId: string;
+    name: string;
+    email: string;
+    phone: string;
+    status: "active" | "disabled";
+    newPassword: string;
+  } | null>(null);
+  const [editOwnerPwError, setEditOwnerPwError] = useState("");
+  const [showEditOwnerPw, setShowEditOwnerPw] = useState(false);
   const [newTenantPwError, setNewTenantPwError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; slug: string } | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -2315,20 +2328,220 @@ export default function SuperAdminPage() {
                         </div>
 
                         <div className="space-y-2">
-                          {(tenantEditor.owners || []).map((o: any) => (
-                            <div
-                              key={o.membershipId}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-[#f4fbf9] px-4 py-2.5 text-xs"
-                            >
-                              <div>
-                                <div className="font-semibold text-[#073431]">
-                                  {o.user?.name || "Owner"}
+                          {(tenantEditor.owners || []).map((o: any) => {
+                            const uid = String(o.user?._id || "");
+                            const isEditing = editingOwner?.userId === uid && uid.length > 0;
+                            return (
+                              <div
+                                key={o.membershipId}
+                                className="rounded-xl border border-slate-100 bg-[#f4fbf9] px-4 py-3 text-xs space-y-3"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-[#073431]">
+                                      {o.user?.name || "Owner"}
+                                    </div>
+                                    <div className="text-slate-500">
+                                      {o.user?.email}
+                                      {o.user?.phone ? ` · ${o.user.phone}` : ""}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <StatusPill status={o.user?.status === "disabled" ? "suspended" : o.status || "active"} />
+                                    {uid && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditOwnerPwError("");
+                                            setShowEditOwnerPw(false);
+                                            setEditingOwner(
+                                              isEditing
+                                                ? null
+                                                : {
+                                                    userId: uid,
+                                                    name: o.user?.name || "",
+                                                    email: o.user?.email || "",
+                                                    phone: o.user?.phone || "",
+                                                    status: o.user?.status === "disabled" ? "disabled" : "active",
+                                                    newPassword: "",
+                                                  }
+                                            );
+                                          }}
+                                          className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-[#073431] hover:bg-slate-50"
+                                        >
+                                          <Pencil className="h-3 w-3" /> {isEditing ? "Cancel" : "Edit"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={busyKey === `remove-owner-${uid}`}
+                                          onClick={async () => {
+                                            if (!window.confirm(`Remove ${o.user?.email || "this owner"} from ${tenantEditor.tenant?.name}?`)) return;
+                                            await withBusy("Removing owner...", async () => {
+                                              const res = await fetch(`/api/admin/tenants/${selectedTenantId}/users/${uid}`, {
+                                                method: "DELETE",
+                                              });
+                                              const d = await res.json().catch(() => ({}));
+                                              if (!res.ok) return notify("err", extractApiError(d, "Could not remove owner.").message);
+                                              notify("ok", `Removed ${o.user?.email || "owner"} from this pharmacy.`);
+                                              if (editingOwner?.userId === uid) setEditingOwner(null);
+                                              await openTenantEditor(selectedTenantId);
+                                            }, `remove-owner-${uid}`);
+                                          }}
+                                          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                                          title="Remove owner from this pharmacy"
+                                        >
+                                          {busyKey === `remove-owner-${uid}` ? (
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                          ) : (
+                                            <Trash2 className="h-3 w-3" />
+                                          )}
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
                                 </div>
-                                <div className="text-slate-500">{o.user?.email}</div>
+
+                                {isEditing && editingOwner && (
+                                  <form
+                                    onSubmit={async (e) => {
+                                      e.preventDefault();
+                                      setEditOwnerPwError("");
+                                      if (editingOwner.newPassword) {
+                                        if (editingOwner.newPassword.length < 8) {
+                                          return setEditOwnerPwError("Password must be at least 8 characters");
+                                        }
+                                        if (!/[A-Za-z]/.test(editingOwner.newPassword) || !/[0-9]/.test(editingOwner.newPassword)) {
+                                          return setEditOwnerPwError("Password must contain both letters and numbers");
+                                        }
+                                      }
+                                      await withBusy("Saving owner account...", async () => {
+                                        const res = await fetch(`/api/admin/tenants/${selectedTenantId}/users/${editingOwner.userId}`, {
+                                          method: "PATCH",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({
+                                            name: editingOwner.name.trim(),
+                                            email: editingOwner.email.trim(),
+                                            phone: editingOwner.phone.trim(),
+                                            status: editingOwner.status,
+                                            newPassword: editingOwner.newPassword.trim() || undefined,
+                                          }),
+                                        });
+                                        const d = await res.json().catch(() => ({}));
+                                        if (!res.ok) {
+                                          const parsed = extractApiError(d, "Could not update owner account.");
+                                          if (parsed.fieldErrors.newPassword) {
+                                            setEditOwnerPwError(parsed.fieldErrors.newPassword);
+                                          }
+                                          return notify("err", parsed.message);
+                                        }
+                                        notify(
+                                          "ok",
+                                          d.passwordChanged
+                                            ? `Updated ${editingOwner.email} and changed password.`
+                                            : `Updated ${editingOwner.email}.`
+                                        );
+                                        setEditingOwner(null);
+                                        await openTenantEditor(selectedTenantId);
+                                      }, `save-owner-${editingOwner.userId}`);
+                                    }}
+                                    className="grid gap-3 border-t border-slate-200/80 pt-3 sm:grid-cols-2"
+                                  >
+                                    <div className="space-y-1">
+                                      <Label className="text-[11px]">Full Name</Label>
+                                      <Input
+                                        required
+                                        value={editingOwner.name}
+                                        onChange={(e) => setEditingOwner({ ...editingOwner, name: e.target.value })}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label className="text-[11px]">Email Address</Label>
+                                      <Input
+                                        required
+                                        type="email"
+                                        value={editingOwner.email}
+                                        onChange={(e) => setEditingOwner({ ...editingOwner, email: e.target.value })}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label className="text-[11px]">Phone (optional)</Label>
+                                      <Input
+                                        value={editingOwner.phone}
+                                        placeholder="9876543210"
+                                        onChange={(e) => setEditingOwner({ ...editingOwner, phone: e.target.value })}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label className="text-[11px]">Account Status</Label>
+                                      <select
+                                        value={editingOwner.status}
+                                        onChange={(e) =>
+                                          setEditingOwner({
+                                            ...editingOwner,
+                                            status: e.target.value === "disabled" ? "disabled" : "active",
+                                          })
+                                        }
+                                        className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 outline-none focus:border-emerald-500"
+                                      >
+                                        <option value="active">Active (Can Sign In)</option>
+                                        <option value="disabled">Disabled (Blocked)</option>
+                                      </select>
+                                    </div>
+                                    <div className="space-y-1 sm:col-span-2">
+                                      <Label className="flex items-center gap-1 text-[11px]">
+                                        <KeyRound className="h-3 w-3" /> New Password (leave blank to keep current)
+                                      </Label>
+                                      <div className="relative">
+                                        <Input
+                                          type={showEditOwnerPw ? "text" : "password"}
+                                          placeholder="8+ characters with letters & numbers"
+                                          value={editingOwner.newPassword}
+                                          onChange={(e) => {
+                                            setEditOwnerPwError("");
+                                            setEditingOwner({ ...editingOwner, newPassword: e.target.value });
+                                          }}
+                                          className="pr-10"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => setShowEditOwnerPw((v) => !v)}
+                                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                                          aria-label={showEditOwnerPw ? "Hide password" : "Show password"}
+                                        >
+                                          {showEditOwnerPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                        </button>
+                                      </div>
+                                      {editOwnerPwError && (
+                                        <p className="text-[11px] font-medium text-red-600">{editOwnerPwError}</p>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2 sm:col-span-2">
+                                      <button
+                                        type="submit"
+                                        disabled={busyKey === `save-owner-${editingOwner.userId}`}
+                                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073431] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                                      >
+                                        {busyKey === `save-owner-${editingOwner.userId}` ? (
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                          <Save className="h-3.5 w-3.5" />
+                                        )}
+                                        {busyKey === `save-owner-${editingOwner.userId}` ? "Saving..." : "Save User Changes"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingOwner(null)}
+                                        className="inline-flex h-9 items-center rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </form>
+                                )}
                               </div>
-                              <StatusPill status={o.status || "active"} />
-                            </div>
-                          ))}
+                            );
+                          })}
                           {(!tenantEditor.owners || tenantEditor.owners.length === 0) && (
                             <p className="text-xs text-slate-400">
                               No owner accounts linked yet. Add one below.
@@ -2339,6 +2552,13 @@ export default function SuperAdminPage() {
                         <form
                           onSubmit={async (e) => {
                             e.preventDefault();
+                            setNewOwnerPwError("");
+                            if (newOwner.password.length < 8) {
+                              return setNewOwnerPwError("Password must be at least 8 characters");
+                            }
+                            if (!/[A-Za-z]/.test(newOwner.password) || !/[0-9]/.test(newOwner.password)) {
+                              return setNewOwnerPwError("Password must contain both letters and numbers");
+                            }
                             await withBusy("Adding owner account...", async () => {
                               const res = await fetch(`/api/admin/tenants/${selectedTenantId}`, {
                                 method: "POST",
@@ -2354,12 +2574,17 @@ export default function SuperAdminPage() {
                                 return notify("err", parsed.message);
                               }
                               setNewOwnerPwError("");
-                              notify("ok", `Owner account added: ${newOwner.email}`);
-                              setNewOwner({ name: "", email: "", password: "" });
+                              notify(
+                                "ok",
+                                d.existed
+                                  ? `Linked & updated existing owner account: ${newOwner.email}`
+                                  : `Owner account created: ${newOwner.email}`
+                              );
+                              setNewOwner({ name: "", email: "", phone: "", password: "" });
                               await openTenantEditor(selectedTenantId);
                             }, "add-owner");
                           }}
-                          className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4"
+                          className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-5"
                         >
                           <Input
                             required
@@ -2374,18 +2599,34 @@ export default function SuperAdminPage() {
                             value={newOwner.email}
                             onChange={(e) => setNewOwner({ ...newOwner, email: e.target.value })}
                           />
+                          <Input
+                            placeholder="Phone (optional)"
+                            value={newOwner.phone}
+                            onChange={(e) => setNewOwner({ ...newOwner, phone: e.target.value })}
+                          />
                           <div className="space-y-1">
-                            <Input
-                              required
-                              type="password"
-                              minLength={10}
-                              placeholder="Password (10+ letters & nums)"
-                              value={newOwner.password}
-                              onChange={(e) => {
-                                setNewOwnerPwError("");
-                                setNewOwner({ ...newOwner, password: e.target.value });
-                              }}
-                            />
+                            <div className="relative">
+                              <Input
+                                required
+                                type={showNewOwnerPw ? "text" : "password"}
+                                minLength={8}
+                                placeholder="Password (8+ letters & nums)"
+                                value={newOwner.password}
+                                onChange={(e) => {
+                                  setNewOwnerPwError("");
+                                  setNewOwner({ ...newOwner, password: e.target.value });
+                                }}
+                                className="pr-9"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowNewOwnerPw((v) => !v)}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                                aria-label={showNewOwnerPw ? "Hide password" : "Show password"}
+                              >
+                                {showNewOwnerPw ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                              </button>
+                            </div>
                             {newOwnerPwError && (
                               <p className="text-[11px] font-medium text-red-600">{newOwnerPwError}</p>
                             )}

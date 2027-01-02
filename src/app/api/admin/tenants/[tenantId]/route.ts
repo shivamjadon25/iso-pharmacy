@@ -36,14 +36,15 @@ import {
 } from "@/models";
 
 const createOwnerSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(160).toLowerCase(),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(120),
+  email: z.string().trim().email("Enter a valid email address").max(160).toLowerCase(),
+  phone: z.string().trim().max(30).optional().default(""),
   password: z
     .string()
-    .min(10, "Password must be at least 10 characters")
+    .min(8, "Password must be at least 8 characters")
     .max(128)
-    .regex(/[A-Za-z]/, "Password must contain letters")
-    .regex(/[0-9]/, "Password must contain numbers"),
+    .regex(/[A-Za-z]/, "Password must contain at least one letter")
+    .regex(/[0-9]/, "Password must contain at least one number"),
 });
 
 const adminTenantPatchSchema = z.object({
@@ -96,8 +97,8 @@ export async function GET(
         Licence.find({ tenantId: tid }).sort({ createdAt: -1 }).lean(),
         Pharmacist.find({ tenantId: tid }).sort({ isPrimary: -1, createdAt: -1 }).lean(),
         Domain.find({ tenantId: tid }).sort({ type: 1, createdAt: 1 }).lean(),
-        TenantUser.find({ tenantId: tid, role: "pharmacy_owner", status: "active" })
-          .populate("userId", "name email status lastLoginAt")
+        TenantUser.find({ tenantId: tid, role: "pharmacy_owner" })
+          .populate("userId", "name email phone status lastLoginAt lockedUntil")
           .sort({ createdAt: 1 })
           .lean(),
         getTenantPlan(tenantId),
@@ -286,16 +287,27 @@ export async function POST(
       );
     }
 
+    const existed = Boolean(user);
+    const passwordHash = await hashPassword(data.password);
+
     if (!user) {
-      const passwordHash = await hashPassword(data.password);
       user = await User.create({
         name: data.name,
         email: data.email,
+        phone: data.phone || "",
         passwordHash,
         isSuperAdmin: false,
         status: "active",
         emailVerified: true,
       });
+    } else {
+      user.name = data.name;
+      if (data.phone) user.phone = data.phone;
+      user.passwordHash = passwordHash;
+      user.status = "active";
+      user.failedLoginAttempts = 0;
+      user.lockedUntil = null;
+      await user.save();
     }
 
     // Inherit any customPermissions already granted to existing owners of this tenant
@@ -324,22 +336,29 @@ export async function POST(
       tenantId,
       userId: ctx.userId,
       userEmail: ctx.email,
-      action: "admin.tenant_owner_create",
+      action: existed ? "admin.tenant_owner_link_update" : "admin.tenant_owner_create",
       resource: "tenantUsers",
       resourceId: String(membership._id),
-      after: { email: user.email, name: user.name },
+      after: { email: user.email, name: user.name, existed },
       severity: "security",
     });
 
     return NextResponse.json(
       {
+        existed,
         owner: {
           membershipId: String(membership._id),
-          user: { _id: String(user._id), name: user.name, email: user.email },
+          user: {
+            _id: String(user._id),
+            name: user.name,
+            email: user.email,
+            phone: user.phone || "",
+            status: user.status,
+          },
           status: membership.status,
         },
       },
-      { status: 201 }
+      { status: existed ? 200 : 201 }
     );
   } catch (err) {
     return handleApiError(err);
